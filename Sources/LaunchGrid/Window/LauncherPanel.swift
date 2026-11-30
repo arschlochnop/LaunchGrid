@@ -116,7 +116,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         let targetScreen = currentTargetScreen()
         let frame = targetScreen.frame
-        panel.setFrame(frame, display: false)
+        panel.setFrame(frame, display: true)
         effectView.frame = NSRect(origin: .zero, size: frame.size)
         hostingView.frame = effectView.bounds
 
@@ -141,7 +141,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         CATransaction.commit()
 
         let elapsedMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
-        print(String(format: "[LaunchGrid] Launcher shown in %.1f ms (%d apps)", elapsedMs, viewModel.allApps.count))
+        print(String(format: "[LaunchGrid] Launcher shown in %.1f ms (%d apps, screen=%.0fx%.0f)", elapsedMs, viewModel.allApps.count, frame.width, frame.height))
         fflush(stdout)
     }
 
@@ -318,6 +318,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             guard let self, self.isVisible, event.window === self.panel else {
                 return event
             }
+            // Allow native scrolling inside open folder overlay or search results
+            if self.viewModel.openFolderID != nil || self.viewModel.isSearching {
+                return event
+            }
             self.handleScrollWheel(event)
             return nil
         }
@@ -344,8 +348,8 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
-        // Never intercept while Chinese/Japanese/Korean IME is composing text!
-        if hasActiveIMEComposition() {
+        // Never intercept while Chinese/Japanese/Korean IME is composing text, or while renaming a folder!
+        if hasActiveIMEComposition() || viewModel.isEditingFolderName {
             return event
         }
 
@@ -370,7 +374,12 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         switch event.keyCode {
         case 53: // Esc
-            hide(restorePreviousApp: true)
+            if viewModel.openFolderID != nil {
+                viewModel.closeFolder()
+                focusSearchField()
+            } else {
+                hide(restorePreviousApp: true)
+            }
             return nil
         case 36, 76: // Return / Keypad Enter
             viewModel.launchSelectedOrFirst()
@@ -405,8 +414,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             break
         }
 
-        // Ensure typing automatically goes to the search field if focus drifted
-        if let field = searchTextField,
+        // Ensure typing automatically goes to the search field if focus drifted (and not editing folder name)
+        if viewModel.openFolderID == nil,
+           let field = searchTextField,
            panel.firstResponder !== field && panel.firstResponder !== field.currentEditor(),
            flags.intersection([.command, .control, .option]).isEmpty,
            let chars = event.characters, !chars.isEmpty {

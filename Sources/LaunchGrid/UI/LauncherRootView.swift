@@ -2,16 +2,42 @@ import AppKit
 import LaunchGridCore
 import SwiftUI
 
+private struct GridItemFramesKey: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+private enum GridDropIntent: Equatable {
+    case createFolder(ontoAppKey: String, targetID: String)
+    case addToFolder(folderID: UUID, targetID: String)
+    case insert(page: Int, index: Int, anchorID: String?, placeAfter: Bool)
+    case moveToNewTrailingPage
+}
+
+private enum DragEdgeSide: Equatable {
+    case left
+    case right
+}
+
 struct LauncherRootView: View {
     @Bindable var viewModel: LauncherViewModel
     var onRegisterSearchField: ((NSTextField) -> Void)?
+
+    @State private var itemFrames: [String: CGRect] = [:]
+    @State private var draggingItem: LaunchGridCore.GridItem? = nil
+    @State private var dragLocation: CGPoint = .zero
+    @State private var dropIntent: GridDropIntent? = nil
+    @State private var activeEdgeSide: DragEdgeSide? = nil
+    @State private var edgeFlipTask: Task<Void, Never>? = nil
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
 
             ZStack {
-                // Soft dark vignette layer over NSVisualEffectView for crisp label contrast on any wallpaper
+                // Soft dark vignette layer over NSVisualEffectView for crisp label contrast + blank-space dismissal
                 RadialGradient(
                     colors: [
                         Color.black.opacity(0.24),
@@ -24,7 +50,11 @@ struct LauncherRootView: View {
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    viewModel.onRequestClose?()
+                    if viewModel.openFolderID != nil {
+                        viewModel.closeFolder()
+                    } else if draggingItem == nil {
+                        viewModel.onRequestClose?()
+                    }
                 }
 
                 VStack(spacing: 0) {
@@ -42,7 +72,37 @@ struct LauncherRootView: View {
                         .padding(.top, 16)
                         .padding(.bottom, max(28, size.height * 0.036))
                 }
+                .blur(radius: viewModel.openFolder != nil ? 4 : 0)
+                .scaleEffect(viewModel.openFolder != nil ? 0.985 : 1.0)
+                .animation(.easeOut(duration: 0.18), value: viewModel.openFolderID)
+
+                // Cross-page drag edge indicators
+                if draggingItem != nil {
+                    dragEdgeIndicators(canvasSize: size)
+                }
+
+                // Floating preview of dragged item
+                if let draggingItem {
+                    draggedItemPreview(item: draggingItem)
+                        .position(dragLocation)
+                        .allowsHitTesting(false)
+                }
+
+                // Open folder modal overlay
+                if let openFolder = viewModel.openFolder {
+                    FolderOverlayView(
+                        viewModel: viewModel,
+                        folder: openFolder,
+                        canvasSize: size
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                }
             }
+            .coordinateSpace(name: "launchgrid.canvas")
+            .onPreferenceChange(GridItemFramesKey.self) { frames in
+                itemFrames = frames
+            }
+            .animation(.easeOut(duration: 0.18), value: viewModel.openFolderID)
         }
     }
 
@@ -50,7 +110,6 @@ struct LauncherRootView: View {
 
     private var topBar: some View {
         ZStack {
-            // Centered search pill
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 14, weight: .medium))
@@ -86,7 +145,6 @@ struct LauncherRootView: View {
                     )
             )
 
-            // Top-right settings button
             HStack {
                 Spacer()
                 Button {
@@ -143,7 +201,7 @@ struct LauncherRootView: View {
                         items: page.items,
                         isCurrentPage: pageIndex == viewModel.currentPage,
                         horizontalInset: horizontalInset,
-                        availableHeight: availableSize.height
+                        canvasSize: availableSize
                     )
                     .frame(minWidth: pageWidth, maxWidth: pageWidth, maxHeight: .infinity, alignment: .top)
                     .offset(x: CGFloat(pageIndex - viewModel.currentPage) * pageWidth + viewModel.pageSwipeOffset)
@@ -170,43 +228,388 @@ struct LauncherRootView: View {
         items: [LaunchGridCore.GridItem],
         isCurrentPage: Bool,
         horizontalInset: CGFloat,
-        availableHeight: CGFloat
+        canvasSize: CGSize
     ) -> some View {
         let columns = Array(
-            repeating: SwiftUI.GridItem(.flexible(minimum: 96), spacing: 18, alignment: .top),
+            repeating: SwiftUI.GridItem(.flexible(minimum: 90), spacing: 18, alignment: .top),
             count: viewModel.dimensions.columns
         )
-        let rowSpacing = max(24, min(42, (availableHeight - 240 - CGFloat(viewModel.dimensions.rows) * (viewModel.dimensions.iconSize + 44)) / CGFloat(max(1, viewModel.dimensions.rows - 1))))
+        let rowSpacing = max(
+            20,
+            min(
+                42,
+                (canvasSize.height - 240 - CGFloat(viewModel.dimensions.rows) * (viewModel.dimensions.iconSize + 44))
+                    / CGFloat(max(1, viewModel.dimensions.rows - 1))
+            )
+        )
 
         return LazyVGrid(columns: columns, alignment: .center, spacing: rowSpacing) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 let isSelected = isCurrentPage && viewModel.selectedIndex == index
-                switch item {
-                case .app(let key):
-                    if let app = viewModel.appsByKey[key] {
-                        AppTileView(
-                            app: app,
-                            icon: viewModel.iconCache.icon(for: app),
-                            iconSize: viewModel.dimensions.iconSize,
-                            isSelected: isSelected,
-                            revision: viewModel.iconWarmupRevision
-                        ) {
-                            viewModel.launchApp(app)
-                        }
-                    }
-                case .folder(let folder):
-                    FolderTilePlaceholderView(
-                        folder: folder,
-                        appsByKey: viewModel.appsByKey,
-                        iconCache: viewModel.iconCache,
-                        iconSize: viewModel.dimensions.iconSize,
-                        isSelected: isSelected
-                    )
-                }
+                let isBeingDragged = draggingItem?.id == item.id
+                let isFolderMergeTarget = isCurrentPage && isMergeTarget(itemID: item.id)
+                let insertEdge = isCurrentPage ? insertionEdge(for: item.id) : nil
+
+                gridItemCell(
+                    item: item,
+                    isSelected: isSelected,
+                    isBeingDragged: isBeingDragged,
+                    isFolderMergeTarget: isFolderMergeTarget,
+                    insertEdge: insertEdge,
+                    isCurrentPage: isCurrentPage,
+                    canvasSize: canvasSize
+                )
             }
         }
         .padding(.horizontal, horizontalInset)
         .padding(.top, 10)
+    }
+
+    @ViewBuilder
+    private func gridItemCell(
+        item: LaunchGridCore.GridItem,
+        isSelected: Bool,
+        isBeingDragged: Bool,
+        isFolderMergeTarget: Bool,
+        insertEdge: HorizontalEdge?,
+        isCurrentPage: Bool,
+        canvasSize: CGSize
+    ) -> some View {
+        Group {
+            switch item {
+            case .app(let key):
+                if let app = viewModel.appsByKey[key] {
+                    AppTileView(
+                        app: app,
+                        icon: viewModel.iconCache.icon(for: app),
+                        iconSize: viewModel.dimensions.iconSize,
+                        isSelected: isSelected,
+                        isFolderMergeTarget: isFolderMergeTarget,
+                        revision: viewModel.iconWarmupRevision
+                    ) {
+                        viewModel.launchApp(app)
+                    }
+                }
+            case .folder(let folder):
+                FolderTileView(
+                    folder: folder,
+                    appsByKey: viewModel.appsByKey,
+                    iconCache: viewModel.iconCache,
+                    iconSize: viewModel.dimensions.iconSize,
+                    isSelected: isSelected,
+                    isFolderMergeTarget: isFolderMergeTarget,
+                    revision: viewModel.iconWarmupRevision
+                ) {
+                    viewModel.openFolder(folder.id)
+                }
+            }
+        }
+        .opacity(isBeingDragged ? 0.22 : 1.0)
+        .scaleEffect(isBeingDragged ? 0.92 : 1.0)
+        .overlay(alignment: .leading) {
+            if insertEdge == .leading {
+                insertionBar
+                    .offset(x: -6)
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if insertEdge == .trailing {
+                insertionBar
+                    .offset(x: 6)
+            }
+        }
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: GridItemFramesKey.self,
+                    value: isCurrentPage
+                        ? [item.id: proxy.frame(in: .named("launchgrid.canvas"))]
+                        : [:]
+                )
+            }
+        )
+        .gesture(
+            DragGesture(minimumDistance: 8, coordinateSpace: .named("launchgrid.canvas"))
+                .onChanged { value in
+                    guard !viewModel.isSearching, viewModel.openFolderID == nil else { return }
+                    if draggingItem == nil {
+                        draggingItem = item
+                        viewModel.selectedIndex = nil
+                    }
+                    dragLocation = value.location
+                    updateDragState(draggedItem: item, at: value.location, canvasSize: canvasSize)
+                }
+                .onEnded { value in
+                    guard let activeItem = draggingItem else { return }
+                    let finalIntent = resolveDropIntent(
+                        draggedItem: activeItem,
+                        at: value.location,
+                        canvasSize: canvasSize
+                    )
+                    endDrag()
+                    if let finalIntent {
+                        withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.85)) {
+                            commitDrop(draggedItem: activeItem, intent: finalIntent)
+                        }
+                    }
+                }
+        )
+    }
+
+    private var insertionBar: some View {
+        Capsule()
+            .fill(Color.white.opacity(0.90))
+            .frame(width: 4, height: viewModel.dimensions.iconSize * 0.82)
+            .shadow(color: .white.opacity(0.65), radius: 6)
+    }
+
+    // MARK: - Drag State & Hit-Testing
+
+    private func updateDragState(
+        draggedItem: LaunchGridCore.GridItem,
+        at point: CGPoint,
+        canvasSize: CGSize
+    ) {
+        dropIntent = resolveDropIntent(draggedItem: draggedItem, at: point, canvasSize: canvasSize)
+
+        let edgeZone: CGFloat = 88
+        let newEdge: DragEdgeSide?
+        if point.x < edgeZone && viewModel.currentPage > 0 {
+            newEdge = .left
+        } else if point.x > canvasSize.width - edgeZone &&
+                    (viewModel.currentPage < viewModel.pageCount - 1 || viewModel.currentPageItems.count > 1) {
+            newEdge = .right
+        } else {
+            newEdge = nil
+        }
+
+        if newEdge != activeEdgeSide {
+            activeEdgeSide = newEdge
+            edgeFlipTask?.cancel()
+            edgeFlipTask = nil
+
+            if let newEdge {
+                edgeFlipTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(480))
+                    guard !Task.isCancelled, draggingItem != nil, activeEdgeSide == newEdge else { return }
+                    switch newEdge {
+                    case .left:
+                        if viewModel.currentPage > 0 {
+                            viewModel.goToPage(viewModel.currentPage - 1)
+                        }
+                    case .right:
+                        if viewModel.currentPage < viewModel.pageCount - 1 {
+                            viewModel.goToPage(viewModel.currentPage + 1)
+                        }
+                    }
+                    // Allow repeated edge flip if user keeps holding at the edge
+                    activeEdgeSide = nil
+                }
+            }
+        }
+    }
+
+    private func endDrag() {
+        edgeFlipTask?.cancel()
+        edgeFlipTask = nil
+        activeEdgeSide = nil
+        draggingItem = nil
+        dropIntent = nil
+    }
+
+    private func resolveDropIntent(
+        draggedItem: LaunchGridCore.GridItem,
+        at point: CGPoint,
+        canvasSize: CGSize
+    ) -> GridDropIntent? {
+        // Dropping on the far right edge of the last page creates a brand-new trailing page
+        if point.x > canvasSize.width - 76 &&
+            viewModel.currentPage == viewModel.pageCount - 1 &&
+            viewModel.currentPageItems.count > 1 {
+            return .moveToNewTrailingPage
+        }
+
+        let items = viewModel.currentPageItems
+        let isDraggingApp: String?
+        if case .app(let key) = draggedItem {
+            isDraggingApp = key
+        } else {
+            isDraggingApp = nil
+        }
+
+        for (idx, candidate) in items.enumerated() {
+            guard candidate.id != draggedItem.id,
+                  let rect = itemFrames[candidate.id] else {
+                continue
+            }
+
+            // Center ~56% box triggers folder creation / adding to folder (when dragging an app)
+            let mergeRect = rect.insetBy(dx: rect.width * 0.22, dy: rect.height * 0.22)
+            if isDraggingApp != nil, mergeRect.contains(point) {
+                switch candidate {
+                case .app(let targetKey):
+                    return .createFolder(ontoAppKey: targetKey, targetID: candidate.id)
+                case .folder(let folder):
+                    return .addToFolder(folderID: folder.id, targetID: candidate.id)
+                }
+            }
+
+            // Outer band triggers precise before/after reordering
+            let expandedRect = rect.insetBy(dx: -12, dy: -12)
+            if expandedRect.contains(point) {
+                let placeAfter = point.x >= rect.midX
+                let insertIdx = placeAfter ? idx + 1 : idx
+                return .insert(
+                    page: viewModel.currentPage,
+                    index: insertIdx,
+                    anchorID: candidate.id,
+                    placeAfter: placeAfter
+                )
+            }
+        }
+
+        // Dropped in open area of current page (e.g. after dragging across pages)
+        if let loc = LayoutEngine.locateItem(id: draggedItem.id, in: viewModel.layout),
+           loc.pageIndex != viewModel.currentPage {
+            return .insert(
+                page: viewModel.currentPage,
+                index: items.count,
+                anchorID: nil,
+                placeAfter: true
+            )
+        }
+        return nil
+    }
+
+    private func commitDrop(draggedItem: LaunchGridCore.GridItem, intent: GridDropIntent) {
+        switch intent {
+        case .createFolder(let targetAppKey, _):
+            if case .app(let draggedKey) = draggedItem {
+                viewModel.mergeAppsIntoFolder(draggedAppKey: draggedKey, ontoAppKey: targetAppKey)
+            }
+        case .addToFolder(let folderID, _):
+            if case .app(let draggedKey) = draggedItem {
+                viewModel.addAppToFolder(appKey: draggedKey, folderID: folderID)
+            }
+        case .insert(let targetPage, let rawIndex, _, _):
+            guard let sourceLoc = LayoutEngine.locateItem(id: draggedItem.id, in: viewModel.layout) else {
+                return
+            }
+            var adjustedIndex = rawIndex
+            if sourceLoc.pageIndex == targetPage && sourceLoc.itemIndex < rawIndex {
+                adjustedIndex -= 1
+            }
+            if sourceLoc.pageIndex == targetPage && sourceLoc.itemIndex == adjustedIndex {
+                return
+            }
+            viewModel.moveTopLevelItem(
+                itemID: draggedItem.id,
+                toPage: targetPage,
+                toIndex: max(0, adjustedIndex)
+            )
+        case .moveToNewTrailingPage:
+            let newPageIdx = viewModel.layout.pages.count
+            viewModel.moveTopLevelItem(
+                itemID: draggedItem.id,
+                toPage: newPageIdx,
+                toIndex: 0
+            )
+        }
+    }
+
+    private func isMergeTarget(itemID: String) -> Bool {
+        switch dropIntent {
+        case .createFolder(_, let targetID), .addToFolder(_, let targetID):
+            return targetID == itemID
+        default:
+            return false
+        }
+    }
+
+    private func insertionEdge(for itemID: String) -> HorizontalEdge? {
+        if case .insert(_, _, let anchorID, let placeAfter) = dropIntent, anchorID == itemID {
+            return placeAfter ? .trailing : .leading
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func dragEdgeIndicators(canvasSize: CGSize) -> some View {
+        HStack {
+            if activeEdgeSide == .left && viewModel.currentPage > 0 {
+                edgePill(icon: "chevron.left", title: "上一页")
+                    .padding(.leading, 18)
+            }
+            Spacer()
+            if activeEdgeSide == .right {
+                if viewModel.currentPage < viewModel.pageCount - 1 {
+                    edgePill(icon: "chevron.right", title: "下一页")
+                        .padding(.trailing, 18)
+                } else if viewModel.currentPageItems.count > 1 {
+                    edgePill(icon: "plus", title: "松开新建页")
+                        .padding(.trailing, 18)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .animation(.easeOut(duration: 0.16), value: activeEdgeSide)
+    }
+
+    private func edgePill(icon: String, title: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .semibold))
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 16)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.white.opacity(0.18))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(.white.opacity(0.32), lineWidth: 1)
+                )
+        )
+    }
+
+    @ViewBuilder
+    private func draggedItemPreview(item: LaunchGridCore.GridItem) -> some View {
+        let iconSize = viewModel.dimensions.iconSize
+        switch item {
+        case .app(let key):
+            if let app = viewModel.appsByKey[key] {
+                VStack(spacing: 8) {
+                    Image(nsImage: viewModel.iconCache.icon(for: app))
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: iconSize, height: iconSize)
+                        .shadow(color: .black.opacity(0.45), radius: 14, x: 0, y: 8)
+                        .scaleEffect(1.12)
+
+                    Text(app.displayName)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.6), radius: 3, x: 0, y: 1)
+                }
+            }
+        case .folder(let folder):
+            FolderTileView(
+                folder: folder,
+                appsByKey: viewModel.appsByKey,
+                iconCache: viewModel.iconCache,
+                iconSize: iconSize,
+                isSelected: false,
+                isFolderMergeTarget: false,
+                revision: viewModel.iconWarmupRevision,
+                onOpen: {}
+            )
+            .scaleEffect(1.08)
+            .shadow(color: .black.opacity(0.42), radius: 14, x: 0, y: 8)
+        }
     }
 
     // MARK: - Search Results
@@ -215,7 +618,7 @@ struct LauncherRootView: View {
         let results = viewModel.searchResults
         let horizontalInset = max(64, availableSize.width * 0.085)
         let columns = Array(
-            repeating: SwiftUI.GridItem(.flexible(minimum: 96), spacing: 18, alignment: .top),
+            repeating: SwiftUI.GridItem(.flexible(minimum: 90), spacing: 18, alignment: .top),
             count: viewModel.dimensions.columns
         )
 
@@ -239,6 +642,7 @@ struct LauncherRootView: View {
                                 icon: viewModel.iconCache.icon(for: app),
                                 iconSize: viewModel.dimensions.iconSize,
                                 isSelected: viewModel.selectedIndex == index,
+                                isFolderMergeTarget: false,
                                 revision: viewModel.iconWarmupRevision
                             ) {
                                 viewModel.launchApp(app)
@@ -288,6 +692,7 @@ private struct AppTileView: View {
     let icon: NSImage
     let iconSize: Double
     let isSelected: Bool
+    let isFolderMergeTarget: Bool
     let revision: Int
     let onLaunch: () -> Void
 
@@ -295,98 +700,152 @@ private struct AppTileView: View {
 
     var body: some View {
         let _ = revision
-        Button(action: onLaunch) {
-            VStack(spacing: 8) {
+        VStack(spacing: 8) {
+            ZStack {
+                if isFolderMergeTarget {
+                    RoundedRectangle(cornerRadius: iconSize * 0.26, style: .continuous)
+                        .fill(.white.opacity(0.24))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: iconSize * 0.26, style: .continuous)
+                                .strokeBorder(.white.opacity(0.85), lineWidth: 2)
+                        )
+                        .frame(width: iconSize + 14, height: iconSize + 14)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+
                 Image(nsImage: icon)
                     .resizable()
                     .interpolation(.high)
                     .antialiased(true)
                     .frame(width: iconSize, height: iconSize)
                     .shadow(color: .black.opacity(0.32), radius: 8, x: 0, y: 4)
-                    .scaleEffect(isHovering ? 1.06 : 1.0)
-                    .animation(.easeOut(duration: 0.12), value: isHovering)
-
-                Text(app.displayName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .shadow(color: .black.opacity(0.55), radius: 3, x: 0, y: 1)
-                    .frame(maxWidth: iconSize + 36)
+                    .scaleEffect(isFolderMergeTarget ? 0.88 : (isHovering ? 1.06 : 1.0))
+                    .animation(.easeOut(duration: 0.14), value: isHovering)
+                    .animation(.easeOut(duration: 0.14), value: isFolderMergeTarget)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(
-                        isSelected
-                            ? Color.white.opacity(0.22)
-                            : (isHovering ? Color.white.opacity(0.08) : Color.clear)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(
-                                isSelected ? Color.white.opacity(0.52) : Color.clear,
-                                lineWidth: 1.5
-                            )
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(width: iconSize + 14, height: iconSize + 14)
+
+            Text(app.displayName)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .shadow(color: .black.opacity(0.55), radius: 3, x: 0, y: 1)
+                .frame(maxWidth: iconSize + 36)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    isSelected
+                        ? Color.white.opacity(0.22)
+                        : (isHovering ? Color.white.opacity(0.08) : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? Color.white.opacity(0.52) : Color.clear,
+                            lineWidth: 1.5
+                        )
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .onTapGesture {
+            onLaunch()
+        }
         .onHover { hovering in
             isHovering = hovering
         }
     }
 }
 
-private struct FolderTilePlaceholderView: View {
+// MARK: - Folder Tile
+
+private struct FolderTileView: View {
     let folder: FolderItem
     let appsByKey: [String: AppItem]
     let iconCache: IconCache
     let iconSize: Double
     let isSelected: Bool
+    let isFolderMergeTarget: Bool
+    let revision: Int
+    let onOpen: () -> Void
+
+    @State private var isHovering = false
 
     var body: some View {
+        let _ = revision
+        let previewKeys = Array(folder.appKeys.prefix(9))
+        let innerPadding = max(7, iconSize * 0.10)
+        let miniGap: CGFloat = 3
+        let miniSize = max(12, (iconSize - innerPadding * 2 - miniGap * 2) / 3.0)
+
         VStack(spacing: 8) {
-            let previewKeys = Array(folder.appKeys.prefix(9))
-            let miniSize = (iconSize - 24) / 3.0
             ZStack {
                 RoundedRectangle(cornerRadius: iconSize * 0.24, style: .continuous)
-                    .fill(.white.opacity(0.16))
+                    .fill(.white.opacity(isFolderMergeTarget ? 0.28 : 0.17))
                     .overlay(
                         RoundedRectangle(cornerRadius: iconSize * 0.24, style: .continuous)
-                            .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+                            .strokeBorder(
+                                .white.opacity(isFolderMergeTarget ? 0.85 : 0.28),
+                                lineWidth: isFolderMergeTarget ? 2 : 1
+                            )
                     )
+                    .shadow(color: .black.opacity(0.28), radius: 8, x: 0, y: 4)
 
                 LazyVGrid(
-                    columns: Array(repeating: SwiftUI.GridItem(.fixed(miniSize), spacing: 3), count: 3),
-                    spacing: 3
+                    columns: Array(repeating: SwiftUI.GridItem(.fixed(miniSize), spacing: miniGap), count: 3),
+                    spacing: miniGap
                 ) {
                     ForEach(previewKeys, id: \.self) { key in
                         if let app = appsByKey[key] {
                             Image(nsImage: iconCache.icon(for: app))
                                 .resizable()
+                                .interpolation(.high)
                                 .frame(width: miniSize, height: miniSize)
                         }
                     }
                 }
-                .padding(8)
+                .padding(innerPadding)
             }
             .frame(width: iconSize, height: iconSize)
+            .scaleEffect(isFolderMergeTarget ? 1.10 : (isHovering ? 1.05 : 1.0))
+            .animation(.easeOut(duration: 0.14), value: isHovering)
+            .animation(.easeOut(duration: 0.14), value: isFolderMergeTarget)
+            .frame(width: iconSize + 14, height: iconSize + 14)
 
             Text(folder.name)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
                 .lineLimit(1)
+                .truncationMode(.tail)
                 .shadow(color: .black.opacity(0.55), radius: 3, x: 0, y: 1)
                 .frame(maxWidth: iconSize + 36)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(isSelected ? Color.white.opacity(0.22) : Color.clear)
+                .fill(
+                    isSelected
+                        ? Color.white.opacity(0.22)
+                        : (isHovering ? Color.white.opacity(0.08) : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? Color.white.opacity(0.52) : Color.clear,
+                            lineWidth: 1.5
+                        )
+                )
         )
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .onTapGesture {
+            onOpen()
+        }
+        .onHover { hovering in
+            isHovering = hovering
+        }
     }
 }
