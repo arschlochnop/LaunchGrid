@@ -8,8 +8,8 @@ CONFIG="release"
 UNIVERSAL=1
 APP_NAME="LaunchGrid"
 BUNDLE_ID="com.launchgrid.app"
-VERSION="0.2.0"
-BUILD_NUM="2"
+VERSION="0.3.0"
+BUILD_NUM="3"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
