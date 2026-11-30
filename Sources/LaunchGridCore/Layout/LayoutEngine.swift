@@ -94,6 +94,71 @@ public enum LayoutEngine {
         return GridLayout(schemaVersion: GridLayout.currentSchemaVersion, pages: cleanedPages)
     }
 
+    /// Produces a read-only display projection of `canonicalLayout` for a given screen's `itemsPerPage`
+    /// and `hiddenKeys`, without mutating or losing hidden items' slots or big-screen page boundaries.
+    public static func visibleLayout(
+        from canonicalLayout: GridLayout,
+        hiddenKeys: Set<String>,
+        itemsPerPage: Int
+    ) -> GridLayout {
+        let capacity = max(1, itemsPerPage)
+        var projectedPages: [GridPage] = []
+
+        for page in canonicalLayout.pages {
+            var visibleItems: [GridItem] = []
+            for item in page.items {
+                switch item {
+                case .app(let key):
+                    if !hiddenKeys.contains(key) {
+                        visibleItems.append(.app(key: key))
+                    }
+                case .folder(let folder):
+                    let visibleApps = folder.appKeys.filter { !hiddenKeys.contains($0) }
+                    if !visibleApps.isEmpty {
+                        visibleItems.append(
+                            .folder(FolderItem(id: folder.id, name: folder.name, appKeys: visibleApps))
+                        )
+                    }
+                }
+            }
+            if !visibleItems.isEmpty {
+                projectedPages.append(GridPage(id: page.id, items: visibleItems))
+            }
+        }
+
+        projectedPages = reflowOverflow(pages: projectedPages, itemsPerPage: capacity)
+        return GridLayout(schemaVersion: canonicalLayout.schemaVersion, pages: projectedPages)
+    }
+
+    /// Moves a top-level item directly before or after an anchor item in canonical layout,
+    /// preserving hidden neighbors and canonical page boundaries.
+    public static func moveItemRelativeToAnchor(
+        in layout: GridLayout,
+        itemID: String,
+        anchorID: String,
+        placeAfter: Bool,
+        itemsPerPage: Int
+    ) -> GridLayout {
+        guard itemID != anchorID,
+              let sourceLoc = locateItem(id: itemID, in: layout),
+              locateItem(id: anchorID, in: layout) != nil else {
+            return layout
+        }
+
+        var pages = layout.pages
+        let moving = pages[sourceLoc.pageIndex].items.remove(at: sourceLoc.itemIndex)
+
+        guard let anchorLoc = locateItem(id: anchorID, in: GridLayout(pages: pages)) else {
+            return layout
+        }
+        let targetIdx = placeAfter ? anchorLoc.itemIndex + 1 : anchorLoc.itemIndex
+        pages[anchorLoc.pageIndex].items.insert(moving, at: min(targetIdx, pages[anchorLoc.pageIndex].items.count))
+
+        pages = reflowOverflow(pages: pages, itemsPerPage: max(1, itemsPerPage))
+        pages.removeAll { $0.items.isEmpty }
+        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+    }
+
     /// Moves an item within the same page or across pages, reflowing overflows and dropping empty pages.
     public static func moveItem(
         in layout: GridLayout,

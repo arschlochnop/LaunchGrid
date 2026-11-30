@@ -248,4 +248,65 @@ struct LayoutEngineTests {
         let small = GridDimensions.calculate(screenWidth: 1100, screenHeight: 720, settings: autoSettings)
         #expect(small.rows == 4 && small.columns == 5)
     }
+
+    @Test("多显示器切小屏投影不污染规范布局，且隐藏后再恢复保留原位置")
+    func displayProjectionPreservesCanonicalLayoutAndHiddenPositions() {
+        let apps = makeApps(6)
+        // 大屏规范布局：每页 4 个（第 0 页 4 个，第 1 页 2 个）
+        let canonical = LayoutEngine.buildDefaultLayout(apps: apps, itemsPerPage: 4)
+
+        // 1. 切到小屏（每页 2 个）：展示投影重排为 3 页，但不改变 canonical
+        let smallScreenView = LayoutEngine.visibleLayout(
+            from: canonical,
+            hiddenKeys: [],
+            itemsPerPage: 2
+        )
+        #expect(smallScreenView.pages.count == 3)
+        #expect(canonical.pages.count == 2)
+        #expect(canonical.pages[0].items.count == 4)
+
+        // 2. 隐藏 app2 后展示层跳过 app2，取消隐藏后回到大屏仍位于原第 2 格
+        let hiddenView = LayoutEngine.visibleLayout(
+            from: canonical,
+            hiddenKeys: ["com.test.app2"],
+            itemsPerPage: 4
+        )
+        #expect(hiddenView.pages[0].items == [
+            .app(key: "com.test.app1"),
+            .app(key: "com.test.app3"),
+            .app(key: "com.test.app4")
+        ])
+
+        let restoredView = LayoutEngine.visibleLayout(
+            from: canonical,
+            hiddenKeys: [],
+            itemsPerPage: 4
+        )
+        #expect(restoredView.pages[0].items == [
+            .app(key: "com.test.app1"),
+            .app(key: "com.test.app2"),
+            .app(key: "com.test.app3"),
+            .app(key: "com.test.app4")
+        ])
+    }
+
+    @Test("按锚点相对重排支持跨隐藏项精确定位")
+    func moveItemRelativeToAnchor() {
+        let apps = makeApps(4)
+        let layout = LayoutEngine.buildDefaultLayout(apps: apps, itemsPerPage: 4)
+
+        let movedBefore = LayoutEngine.moveItemRelativeToAnchor(
+            in: layout,
+            itemID: "app:com.test.app4",
+            anchorID: "app:com.test.app2",
+            placeAfter: false,
+            itemsPerPage: 4
+        )
+        #expect(movedBefore.pages[0].items == [
+            .app(key: "com.test.app1"),
+            .app(key: "com.test.app4"),
+            .app(key: "com.test.app2"),
+            .app(key: "com.test.app3")
+        ])
+    }
 }

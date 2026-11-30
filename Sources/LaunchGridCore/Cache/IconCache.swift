@@ -1,7 +1,8 @@
 import AppKit
 import Foundation
 
-/// Caches pre-rasterized app icons in memory so launcher openings and paging stay smooth without disk I/O.
+/// Caches pre-rasterized app icons in memory keyed by app ID + bundle version/mtime so updates auto-refresh
+/// and UI rendering never blocks the main thread on disk I/O.
 public final class IconCache: @unchecked Sendable {
     public static let shared = IconCache()
 
@@ -13,9 +14,14 @@ public final class IconCache: @unchecked Sendable {
         self.cache.countLimit = countLimit
     }
 
-    /// Returns a cached pre-rasterized icon immediately if available; otherwise loads and caches it.
+    /// Returns an already cached pre-rasterized icon without touching disk or rasterizing.
+    public func cachedIcon(for app: AppItem) -> NSImage? {
+        cache.object(forKey: app.iconCacheKey as NSString)
+    }
+
+    /// Synchronous load (intended for background prewarm or non-scrolling secondary views).
     public func icon(for app: AppItem) -> NSImage {
-        let cacheKey = app.id as NSString
+        let cacheKey = app.iconCacheKey as NSString
         if let cached = cache.object(forKey: cacheKey) {
             return cached
         }
@@ -24,9 +30,14 @@ public final class IconCache: @unchecked Sendable {
         return image
     }
 
-    /// Returns an already cached icon without touching disk, or nil if not warmed yet.
-    public func cachedIcon(forKey key: String) -> NSImage? {
-        cache.object(forKey: key as NSString)
+    /// Off-main-thread icon loader for UI cache misses, preventing main-thread jank.
+    public func loadIconAsync(for app: AppItem) async -> NSImage {
+        if let cached = cachedIcon(for: app) {
+            return cached
+        }
+        return await Task.detached(priority: .userInitiated) { [self] in
+            self.icon(for: app)
+        }.value
     }
 
     /// Pre-loads and rasterizes icons off the main thread for fast cold-start open.
@@ -52,8 +63,8 @@ public final class IconCache: @unchecked Sendable {
         }
     }
 
-    public func invalidate(key: String) {
-        cache.removeObject(forKey: key as NSString)
+    public func invalidate(app: AppItem) {
+        cache.removeObject(forKey: app.iconCacheKey as NSString)
     }
 
     public func clearAll() {

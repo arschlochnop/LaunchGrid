@@ -27,8 +27,10 @@ public struct AppScanner: Sendable {
 
     public func scan() -> [AppItem] {
         let fm = FileManager.default
-        var resultsByKey: [String: AppItem] = [:]
+        var results: [AppItem] = []
+        var usedKeys: Set<String> = []
         var visitedDirs: Set<String> = []
+        var visitedAppPaths: Set<String> = []
 
         for root in searchDirectories {
             scanDirectory(
@@ -36,11 +38,13 @@ public struct AppScanner: Sendable {
                 currentDepth: 0,
                 fileManager: fm,
                 visitedDirs: &visitedDirs,
-                resultsByKey: &resultsByKey
+                visitedAppPaths: &visitedAppPaths,
+                usedKeys: &usedKeys,
+                results: &results
             )
         }
 
-        return resultsByKey.values.sorted { lhs, rhs in
+        return results.sorted { lhs, rhs in
             let order = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
             if order != .orderedSame {
                 return order == .orderedAscending
@@ -54,7 +58,9 @@ public struct AppScanner: Sendable {
         currentDepth: Int,
         fileManager fm: FileManager,
         visitedDirs: inout Set<String>,
-        resultsByKey: inout [String: AppItem]
+        visitedAppPaths: inout Set<String>,
+        usedKeys: inout Set<String>,
+        results: inout [AppItem]
     ) {
         let canonicalDir = directory.resolvingSymlinksInPath().standardizedFileURL.path
         guard !visitedDirs.contains(canonicalDir) else { return }
@@ -81,19 +87,26 @@ public struct AppScanner: Sendable {
             return
         }
 
-        for entry in entries {
+        // Deterministic traversal order so disambiguated duplicate bundleIDs get stable keys across scans
+        let sortedEntries = entries.sorted { $0.lastPathComponent < $1.lastPathComponent }
+
+        for entry in sortedEntries {
             let name = entry.lastPathComponent
             if name.hasPrefix(".") { continue }
 
             if entry.pathExtension.lowercased() == "app" {
-                if let item = loadAppItem(at: entry, fileManager: fm) {
+                if let item = loadAppItem(
+                    at: entry,
+                    fileManager: fm,
+                    visitedAppPaths: &visitedAppPaths,
+                    usedKeys: &usedKeys
+                ) {
                     if let bundleID = item.bundleIdentifier,
                        excludedBundleIdentifiers.contains(bundleID) {
                         continue
                     }
-                    if resultsByKey[item.id] == nil {
-                        resultsByKey[item.id] = item
-                    }
+                    usedKeys.insert(item.id)
+                    results.append(item)
                 }
                 continue
             }
@@ -112,22 +125,32 @@ public struct AppScanner: Sendable {
                     currentDepth: currentDepth + 1,
                     fileManager: fm,
                     visitedDirs: &visitedDirs,
-                    resultsByKey: &resultsByKey
+                    visitedAppPaths: &visitedAppPaths,
+                    usedKeys: &usedKeys,
+                    results: &results
                 )
             }
         }
     }
 
-    private func loadAppItem(at entryURL: URL, fileManager fm: FileManager) -> AppItem? {
+    private func loadAppItem(
+        at entryURL: URL,
+        fileManager fm: FileManager,
+        visitedAppPaths: inout Set<String>,
+        usedKeys: inout Set<String>
+    ) -> AppItem? {
         let targetURL = resolveBundleURL(entryURL, fileManager: fm)
         guard let targetURL else { return nil }
 
+        let canonicalPath = targetURL.standardizedFileURL.path
+        // Deduplicate exact same bundle reached via symlink/alias
+        guard visitedAppPaths.insert(canonicalPath).inserted else { return nil }
+
         var isDir: ObjCBool = false
-        guard fm.fileExists(atPath: targetURL.path, isDirectory: &isDir), isDir.boolValue else {
+        guard fm.fileExists(atPath: canonicalPath, isDirectory: &isDir), isDir.boolValue else {
             return nil
         }
 
-        // Validate it looks like an actual app bundle (macOS Contents/Info.plist or iOS WrappedBundle/Info.plist)
         let macOSInfoPlist = targetURL.appendingPathComponent("Contents/Info.plist")
         let directInfoPlist = targetURL.appendingPathComponent("Info.plist")
         let wrappedInfoPlist = targetURL.appendingPathComponent("WrappedBundle/Info.plist")
@@ -162,8 +185,18 @@ public struct AppScanner: Sendable {
             fileManager: fm
         )
 
-        let id = AppItem.makeKey(bundleIdentifier: bundleID, url: targetURL)
+        let id = AppItem.makeKey(
+            bundleIdentifier: bundleID,
+            url: targetURL,
+            existingKeys: usedKeys
+        )
         let pinyin = PinyinConverter.convert(localizedDisplay)
+        let cacheToken = buildIconCacheToken(
+            bundleURL: targetURL,
+            infoPlistURL: infoPlistURL,
+            infoDict: infoDict,
+            fileManager: fm
+        )
 
         return AppItem(
             id: id,
@@ -174,8 +207,25 @@ public struct AppScanner: Sendable {
             fileName: fileName,
             pinyinFull: pinyin.full,
             pinyinInitials: pinyin.initials,
-            pinyinSyllables: pinyin.syllables
+            pinyinSyllables: pinyin.syllables,
+            iconCacheToken: cacheToken
         )
+    }
+
+    private func buildIconCacheToken(
+        bundleURL: URL,
+        infoPlistURL: URL,
+        infoDict: [String: Any],
+        fileManager fm: FileManager
+    ) -> String {
+        let version = (infoDict["CFBundleVersion"] as? String)
+            ?? (infoDict["CFBundleShortVersionString"] as? String)
+            ?? "0"
+        let plistMtime = ((try? fm.attributesOfItem(atPath: infoPlistURL.path)[.modificationDate]) as? Date)?
+            .timeIntervalSince1970 ?? 0
+        let bundleMtime = ((try? fm.attributesOfItem(atPath: bundleURL.path)[.modificationDate]) as? Date)?
+            .timeIntervalSince1970 ?? 0
+        return "\(version):\(Int64(plistMtime)):\(Int64(bundleMtime))"
     }
 
     private func resolveBundleURL(_ entryURL: URL, fileManager fm: FileManager) -> URL? {

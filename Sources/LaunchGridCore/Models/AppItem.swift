@@ -10,6 +10,12 @@ public struct AppItem: Identifiable, Hashable, Sendable {
     public let pinyinFull: String
     public let pinyinInitials: String
     public let pinyinSyllables: [String]
+    /// Changes when an app bundle is updated in-place (CFBundleVersion + modification timestamp).
+    public let iconCacheToken: String
+
+    public var iconCacheKey: String {
+        "\(id)@\(iconCacheToken)"
+    }
 
     public init(
         id: String,
@@ -20,7 +26,8 @@ public struct AppItem: Identifiable, Hashable, Sendable {
         fileName: String,
         pinyinFull: String,
         pinyinInitials: String,
-        pinyinSyllables: [String]
+        pinyinSyllables: [String],
+        iconCacheToken: String = "0"
     ) {
         self.id = id
         self.bundleIdentifier = bundleIdentifier
@@ -31,13 +38,27 @@ public struct AppItem: Identifiable, Hashable, Sendable {
         self.pinyinFull = pinyinFull
         self.pinyinInitials = pinyinInitials
         self.pinyinSyllables = pinyinSyllables
+        self.iconCacheToken = iconCacheToken
     }
 
-    public static func makeKey(bundleIdentifier: String?, url: URL) -> String {
+    public static func makeKey(
+        bundleIdentifier: String?,
+        url: URL,
+        existingKeys: Set<String> = []
+    ) -> String {
+        let canonicalPath = url.standardizedFileURL.path
         if let bundleID = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
            !bundleID.isEmpty {
-            return bundleID
+            if !existingKeys.contains(bundleID) {
+                return bundleID
+            }
+            let fileName = url.deletingPathExtension().lastPathComponent
+            let disambiguatedByName = "\(bundleID)#\(fileName)"
+            if !existingKeys.contains(disambiguatedByName) {
+                return disambiguatedByName
+            }
+            return "\(bundleID)#\(canonicalPath)"
         }
-        return "path:\(url.standardizedFileURL.path)"
+        return "path:\(canonicalPath)"
     }
 }

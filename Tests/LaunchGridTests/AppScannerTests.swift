@@ -63,11 +63,17 @@ struct AppScannerTests {
         // 6. 非目录的假 .app 文件（应安全跳过）
         try Data("not a bundle".utf8).write(to: dirA.appendingPathComponent("Broken.app"))
 
-        // 7. 跨目录重复 bundleID（去重，优先保留 dirA 版本）
+        // 7. 跨目录同 bundleID 但不同路径（双版本共存：两个都应保留，并通过后缀区分 key）
         let dupApp = dirB.appendingPathComponent("AlphaDuplicate.app", isDirectory: true)
-        try createMockApp(at: dupApp, bundleID: "com.test.alpha", displayName: "Alpha Copy")
+        try createMockApp(at: dupApp, bundleID: "com.test.alpha", displayName: "Alpha Beta")
 
-        // 8. 排除列表中的应用
+        // 8. 指向 topApp 的重复符号链接（同一路径应去重）
+        try fm.createSymbolicLink(
+            at: dirB.appendingPathComponent("AlphaSymlink.app"),
+            withDestinationURL: topApp
+        )
+
+        // 9. 排除列表中的应用
         let selfApp = dirB.appendingPathComponent("LaunchGrid.app", isDirectory: true)
         try createMockApp(at: selfApp, bundleID: "com.launchgrid.app", displayName: "LaunchGrid")
 
@@ -80,8 +86,41 @@ struct AppScannerTests {
         let scanned = scanner.scan()
         let ids = Set(scanned.map(\.id))
 
-        #expect(ids == ["com.test.alpha", "com.test.console", "com.test.linked"])
+        #expect(ids == ["com.test.alpha", "com.test.alpha#AlphaDuplicate", "com.test.console", "com.test.linked"])
         #expect(scanned.first(where: { $0.id == "com.test.alpha" })?.displayName == "Alpha")
+        #expect(scanned.first(where: { $0.id == "com.test.alpha#AlphaDuplicate" })?.englishName == "Alpha Beta")
+    }
+
+    @Test("应用版本更新后图标缓存键自动变化以刷新图标")
+    func iconCacheTokenChangesOnAppUpdate() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("LaunchGridIconTokenTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+
+        let appURL = root.appendingPathComponent("Updater.app", isDirectory: true)
+        let contentsDir = appURL.appendingPathComponent("Contents", isDirectory: true)
+        try fm.createDirectory(at: contentsDir, withIntermediateDirectories: true)
+
+        func writeVersion(_ ver: String) throws {
+            let plist: [String: Any] = [
+                "CFBundleIdentifier": "com.test.updater",
+                "CFBundleDisplayName": "Updater",
+                "CFBundleVersion": ver,
+                "CFBundlePackageType": "APPL"
+            ]
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: contentsDir.appendingPathComponent("Info.plist"))
+        }
+
+        let scanner = AppScanner(searchDirectories: [root], maxSubdirectoryDepth: 0)
+        try writeVersion("100")
+        let first = try #require(scanner.scan().first)
+
+        try writeVersion("101")
+        let second = try #require(scanner.scan().first)
+
+        #expect(first.id == second.id)
+        #expect(first.iconCacheKey != second.iconCacheKey)
     }
 
     @Test("目录监听器在新增或删除应用后触发回调")
