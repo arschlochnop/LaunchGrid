@@ -146,8 +146,18 @@ struct LayoutEngineTests {
             Issue.record("预期首位为文件夹")
         }
 
+        let reorderedFolder = LayoutEngine.reorderAppInFolder(
+            in: added,
+            folderID: folderID,
+            fromIndex: 2,
+            toIndex: 0
+        )
+        #expect(LayoutEngine.folder(withID: folderID, in: reorderedFolder)?.appKeys == [
+            "com.test.app3", "com.test.app1", "com.test.app2"
+        ])
+
         // 依次全部移出，最后一个移出后文件夹自动解散
-        var current = added
+        var current = reorderedFolder
         for key in ["com.test.app1", "com.test.app2", "com.test.app3"] {
             current = LayoutEngine.removeAppFromFolder(
                 in: current,
@@ -162,6 +172,37 @@ struct LayoutEngineTests {
         }
         #expect(!hasAnyFolder)
         #expect(Set(LayoutEngine.allAppKeys(in: current)) == Set(apps.map(\.id)))
+    }
+
+    @Test("跨页拖到新页面创建新页，原页清空后自动移除")
+    func moveItemToNewPageAndPruneEmpty() {
+        let apps = makeApps(2)
+        let layout = LayoutEngine.buildDefaultLayout(apps: apps, itemsPerPage: 4)
+
+        // 把第 0 页第 1 项拖到新开的第 1 页
+        let split = LayoutEngine.moveItem(
+            in: layout,
+            fromPage: 0,
+            fromIndex: 1,
+            toPage: 1,
+            toIndex: 0,
+            itemsPerPage: 4
+        )
+        #expect(split.pages.count == 2)
+        #expect(split.pages[0].items == [.app(key: "com.test.app1")])
+        #expect(split.pages[1].items == [.app(key: "com.test.app2")])
+
+        // 把第 1 页唯一一项拖回第 0 页，第 1 页应自动清除
+        let mergedBack = LayoutEngine.moveItem(
+            in: split,
+            fromPage: 1,
+            fromIndex: 0,
+            toPage: 0,
+            toIndex: 1,
+            itemsPerPage: 4
+        )
+        #expect(mergedBack.pages.count == 1)
+        #expect(mergedBack.pages[0].items == [.app(key: "com.test.app1"), .app(key: "com.test.app2")])
     }
 
     @Test("JSON 存储格式与读写往返")

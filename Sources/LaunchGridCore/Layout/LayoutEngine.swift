@@ -241,6 +241,51 @@ public enum LayoutEngine {
         return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
     }
 
+    /// Reorders an app inside an existing folder.
+    public static func reorderAppInFolder(
+        in layout: GridLayout,
+        folderID: UUID,
+        fromIndex: Int,
+        toIndex: Int
+    ) -> GridLayout {
+        var pages = layout.pages
+        guard let loc = findFolder(id: folderID, in: pages),
+              case .folder(var folder) = pages[loc.pageIndex].items[loc.itemIndex],
+              folder.appKeys.indices.contains(fromIndex) else {
+            return layout
+        }
+        let clampedTarget = min(max(0, toIndex), folder.appKeys.count - 1)
+        guard fromIndex != clampedTarget else { return layout }
+        let moving = folder.appKeys.remove(at: fromIndex)
+        folder.appKeys.insert(moving, at: clampedTarget)
+        pages[loc.pageIndex].items[loc.itemIndex] = .folder(folder)
+        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+    }
+
+    /// Finds a folder by ID anywhere in the layout.
+    public static func folder(withID folderID: UUID, in layout: GridLayout) -> FolderItem? {
+        for page in layout.pages {
+            for item in page.items {
+                if case .folder(let folder) = item, folder.id == folderID {
+                    return folder
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Finds the page index and item index of a top-level item by its stable `GridItem.id`.
+    public static func locateItem(id: String, in layout: GridLayout) -> (pageIndex: Int, itemIndex: Int)? {
+        for (pIdx, page) in layout.pages.enumerated() {
+            for (iIdx, item) in page.items.enumerated() {
+                if item.id == id {
+                    return (pIdx, iIdx)
+                }
+            }
+        }
+        return nil
+    }
+
     /// Collects all app keys present across all pages and folders, in layout order.
     public static func allAppKeys(in layout: GridLayout) -> [String] {
         var result: [String] = []
