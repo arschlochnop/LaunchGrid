@@ -13,7 +13,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         setupMainMenu()
 
-        let viewModel = LauncherViewModel()
+        let args = Set(CommandLine.arguments)
+        let dataDir = extractArgumentValue("--data-dir").map { URL(fileURLWithPath: $0, isDirectory: true) }
+        let store = dataDir.map { LayoutStore(baseDirectory: $0) } ?? LayoutStore()
+
+        let viewModel = LauncherViewModel(store: store)
         let launcherController = LauncherWindowController(viewModel: viewModel)
         let settingsController = SettingsWindowController(
             viewModel: viewModel,
@@ -46,12 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let initialStatus = hotKeyManager.register(viewModel.settings.hotKey)
         viewModel.updateHotKeyStatus(initialStatus)
 
-        let args = Set(CommandLine.arguments)
         let startHidden = args.contains("--background")
         let initialQuery = extractArgumentValue("--search")
         let openSettingsOnLaunch = args.contains("--settings")
+        let settingsTabArg = extractArgumentValue("--settings-tab")
         let snapshotPath = extractArgumentValue("--snapshot")
         let initialPage = extractArgumentValue("--page").flatMap(Int.init)
+        let openFirstFolder = args.contains("--open-first-folder")
 
         Task { @MainActor in
             let scanStart = CFAbsoluteTimeGetCurrent()
@@ -62,7 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             fflush(stdout)
 
             if openSettingsOnLaunch {
-                settingsController.showWindow()
+                let tab: SettingsTab
+                switch settingsTabArg {
+                case "appearance": tab = .appearance
+                case "hidden": tab = .hiddenApps
+                default: tab = .general
+                }
+                settingsController.showWindow(initialTab: tab)
                 if let snapshotPath {
                     try? await Task.sleep(for: .milliseconds(450))
                     try? settingsController.captureSnapshot(to: URL(fileURLWithPath: snapshotPath))
@@ -75,6 +86,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 if let initialQuery, !initialQuery.isEmpty {
                     viewModel.searchQuery = initialQuery
+                }
+                if openFirstFolder {
+                    if let folderID = viewModel.layout.pages.flatMap(\.items).compactMap({ item -> UUID? in
+                        if case .folder(let folder) = item { return folder.id }
+                        return nil
+                    }).first {
+                        viewModel.openFolder(folderID)
+                    }
                 }
                 if let snapshotPath {
                     try? await Task.sleep(for: .milliseconds(550))

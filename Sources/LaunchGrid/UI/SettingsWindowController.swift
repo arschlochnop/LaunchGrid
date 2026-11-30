@@ -15,7 +15,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         super.init()
     }
 
-    func showWindow() {
+    func showWindow(initialTab: SettingsTab = .general) {
         if let existing = window {
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
@@ -24,14 +24,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let contentView = SettingsView(
             viewModel: viewModel,
-            launchAtLoginManager: launchAtLoginManager
+            launchAtLoginManager: launchAtLoginManager,
+            initialTab: initialTab
         )
         let hostingController = NSHostingController(rootView: contentView)
 
         let window = NSWindow(contentViewController: hostingController)
         window.title = "LaunchGrid 设置"
         window.styleMask = [.titled, .closable, .miniaturizable]
-        window.setContentSize(NSSize(width: 480, height: 320))
+        window.setContentSize(NSSize(width: 560, height: 470))
         window.center()
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -60,15 +61,86 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 }
 
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general = "通用"
+    case appearance = "外观与网格"
+    case hiddenApps = "隐藏应用"
+
+    var id: String { rawValue }
+}
+
 private struct SettingsView: View {
     @Bindable var viewModel: LauncherViewModel
     let launchAtLoginManager: LaunchAtLoginManager
 
+    @State private var selectedTab: SettingsTab
     @State private var isRecordingHotKey = false
     @State private var launchAtLoginEnabled = false
     @State private var launchAtLoginHint: String?
+    @State private var showResetConfirmation = false
+
+    // Grid appearance state
+    @State private var useCustomGrid = false
+    @State private var customRows = 5
+    @State private var customColumns = 7
+
+    // Hidden apps filter
+    @State private var hiddenSearch = ""
+
+    init(
+        viewModel: LauncherViewModel,
+        launchAtLoginManager: LaunchAtLoginManager,
+        initialTab: SettingsTab = .general
+    ) {
+        self.viewModel = viewModel
+        self.launchAtLoginManager = launchAtLoginManager
+        _selectedTab = State(initialValue: initialTab)
+    }
 
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $selectedTab) {
+                ForEach(SettingsTab.allCases) { tab in
+                    Text(tab.rawValue).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            Divider()
+
+            Group {
+                switch selectedTab {
+                case .general:
+                    generalTab
+                case .appearance:
+                    appearanceTab
+                case .hiddenApps:
+                    hiddenAppsTab
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: 560, height: 470)
+        .onAppear {
+            refreshLoginState()
+            syncGridStateFromSettings()
+        }
+        .alert("重置所有应用布局？", isPresented: $showResetConfirmation) {
+            Button("取消", role: .cancel) {}
+            Button("重置布局", role: .destructive) {
+                viewModel.resetLayout()
+            }
+        } message: {
+            Text("将恢复默认排序并解散所有已创建的文件夹（已隐藏应用列表保持不变）。")
+        }
+    }
+
+    // MARK: - Tab 1: General
+
+    private var generalTab: some View {
         Form {
             Section("唤起快捷键") {
                 HStack {
@@ -109,27 +181,193 @@ private struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                Text("多显示器环境下，唤起时将自动显示在鼠标光标所在的屏幕上。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
-            Section("应用索引") {
+            Section("应用索引与布局") {
                 HStack {
                     Text("已发现应用")
                     Spacer()
-                    Text("\(viewModel.allApps.count) 个（共 \(viewModel.pageCount) 页）")
+                    Text("\(viewModel.allApps.count) 个（共 \(viewModel.pageCount) 页，隐藏 \(viewModel.settings.hiddenAppKeys.count) 个）")
                         .foregroundStyle(.secondary)
                     Button("立即刷新") {
                         Task { await viewModel.refreshApps() }
                     }
                     .disabled(viewModel.isScanning)
                 }
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("重置网格布局")
+                        Text("清除自定义排序和文件夹，按应用名称重新分页")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("重置布局", role: .destructive) {
+                        showResetConfirmation = true
+                    }
+                }
             }
         }
         .formStyle(.grouped)
-        .frame(minWidth: 460, minHeight: 280)
-        .onAppear {
-            refreshLoginState()
+    }
+
+    // MARK: - Tab 2: Appearance & Grid
+
+    private var appearanceTab: some View {
+        Form {
+            Section("图标外观") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("图标大小")
+                        Spacer()
+                        Text("\(Int(viewModel.settings.iconSize)) pt")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { viewModel.settings.iconSize },
+                            set: { viewModel.updateIconSize($0) }
+                        ),
+                        in: 56...120,
+                        step: 4
+                    )
+                    .labelsHidden()
+                    HStack {
+                        Text("小 (56pt)").font(.caption2).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("默认 (84pt)").font(.caption2).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("大 (120pt)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section("分页网格行列数") {
+                Picker("布局模式", selection: $useCustomGrid) {
+                    Text("自动（按当前屏幕尺寸自适应）").tag(false)
+                    Text("自定义固定行列").tag(true)
+                }
+                .onChange(of: useCustomGrid) { _, isCustom in
+                    if isCustom {
+                        viewModel.updateGridMode(.fixed(rows: customRows, columns: customColumns))
+                    } else {
+                        viewModel.updateGridMode(.auto)
+                    }
+                }
+
+                if useCustomGrid {
+                    Stepper("行数：\(customRows) 行", value: $customRows, in: 3...8)
+                        .onChange(of: customRows) { _, newRows in
+                            viewModel.updateGridMode(.fixed(rows: newRows, columns: customColumns))
+                        }
+
+                    Stepper("列数：\(customColumns) 列", value: $customColumns, in: 4...10)
+                        .onChange(of: customColumns) { _, newCols in
+                            viewModel.updateGridMode(.fixed(rows: customRows, columns: newCols))
+                        }
+                }
+
+                HStack {
+                    Text("当前生效网格")
+                    Spacer()
+                    Text("\(viewModel.dimensions.rows) 行 × \(viewModel.dimensions.columns) 列（每页 \(viewModel.dimensions.itemsPerPage) 个）")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Tab 3: Hidden Apps
+
+    private var hiddenAppsTab: some View {
+        let filteredApps: [AppItem] = {
+            let trimmed = hiddenSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return viewModel.allApps }
+            return AppSearchEngine.search(query: trimmed, in: viewModel.allApps)
+        }()
+        let hiddenSet = viewModel.hiddenAppKeysSet
+
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("筛选应用（支持中文与拼音）", text: $hiddenSearch)
+                        .textFieldStyle(.plain)
+                    if !hiddenSearch.isEmpty {
+                        Button {
+                            hiddenSearch = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(0.06))
+                )
+
+                Text("已隐藏 \(hiddenSet.count) 个")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if !hiddenSet.isEmpty {
+                    Button("全部显示") {
+                        viewModel.showAllHiddenApps()
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            Divider()
+
+            List(filteredApps) { app in
+                let isHidden = hiddenSet.contains(app.id)
+                HStack(spacing: 12) {
+                    Image(nsImage: viewModel.iconCache.icon(for: app))
+                        .resizable()
+                        .frame(width: 28, height: 28)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(app.displayName)
+                            .font(.system(size: 13, weight: .medium))
+                        Text(app.bundleIdentifier ?? app.url.path)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Toggle(
+                        "隐藏",
+                        isOn: Binding(
+                            get: { isHidden },
+                            set: { viewModel.setAppHidden(app.id, hidden: $0) }
+                        )
+                    )
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                }
+                .padding(.vertical, 2)
+            }
+            .listStyle(.inset)
         }
     }
+
+    // MARK: - Helpers
 
     @ViewBuilder
     private var hotKeyStatusRow: some View {
@@ -146,6 +384,19 @@ private struct SettingsView: View {
             Label("快捷键尚未注册", systemImage: "info.circle")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private func syncGridStateFromSettings() {
+        switch viewModel.settings.gridMode {
+        case .auto:
+            useCustomGrid = false
+            customRows = viewModel.dimensions.rows
+            customColumns = viewModel.dimensions.columns
+        case .fixed(let rows, let cols):
+            useCustomGrid = true
+            customRows = rows
+            customColumns = cols
         }
     }
 
@@ -214,7 +465,6 @@ private struct HotKeyRecorderControl: View {
                 return nil
             }
             let modifiers = carbonModifiers(from: event.modifierFlags)
-            // Require at least one modifier key (or F1-F12)
             let isFunctionKey = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111].contains(Int(event.keyCode))
             guard modifiers != 0 || isFunctionKey else {
                 NSSound.beep()
