@@ -37,10 +37,12 @@ struct LauncherRootView: View {
 
     @State private var itemFrames: [String: CGRect] = [:]
     @State private var draggingItem: LaunchGridCore.GridItem? = nil
+    @State private var dragOriginPage: Int? = nil
     @State private var dragCursor = GridDragCursorState()
     @State private var dropIntent: GridDropIntent? = nil
     @State private var activeEdgeSide: DragEdgeSide? = nil
     @State private var edgeFlipTask: Task<Void, Never>? = nil
+    @State private var isMouseSwipingPage: Bool = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -62,10 +64,11 @@ struct LauncherRootView: View {
                 .onTapGesture {
                     if viewModel.openFolderID != nil {
                         viewModel.closeFolder()
-                    } else if draggingItem == nil {
+                    } else if draggingItem == nil && !isMouseSwipingPage {
                         viewModel.onRequestClose?()
                     }
                 }
+                .gesture(mousePageSwipeGesture(pageWidth: size.width))
 
                 VStack(spacing: 0) {
                     topBar
@@ -195,10 +198,28 @@ struct LauncherRootView: View {
             guard !pages.isEmpty else { return [] }
             let lower = max(0, viewModel.currentPage - 1)
             let upper = min(pages.count - 1, viewModel.currentPage + 1)
-            return lower <= upper ? Array(lower...upper) : []
+            var indices = lower <= upper ? Array(lower...upper) : []
+            // Keep the drag source page mounted while dragging across multiple pages so SwiftUI
+            // does not cancel the active DragGesture when flipping more than 1 page away.
+            if let origin = dragOriginPage, pages.indices.contains(origin), !indices.contains(origin) {
+                indices.append(origin)
+            }
+            return indices
         }()
 
         return ZStack {
+            // Blank-space click-to-dismiss + mouse left-drag-to-swipe layer sitting strictly behind icons
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if viewModel.openFolderID != nil {
+                        viewModel.closeFolder()
+                    } else if draggingItem == nil && !isMouseSwipingPage {
+                        viewModel.onRequestClose?()
+                    }
+                }
+                .gesture(mousePageSwipeGesture(pageWidth: pageWidth))
+
             if pages.isEmpty {
                 VStack(spacing: 12) {
                     ProgressView()
@@ -350,6 +371,7 @@ struct LauncherRootView: View {
                     guard !viewModel.isSearching, viewModel.openFolderID == nil else { return }
                     if draggingItem == nil {
                         draggingItem = item
+                        dragOriginPage = viewModel.currentPage
                         viewModel.selectedIndex = nil
                     }
                     dragCursor.location = value.location
@@ -372,6 +394,52 @@ struct LauncherRootView: View {
         )
     }
 
+    /// Mouse left-click-and-drag horizontal swipe on empty grid/background space to flip pages smoothly.
+    private func mousePageSwipeGesture(pageWidth: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .named("launchgrid.canvas"))
+            .onChanged { value in
+                guard !viewModel.isSearching,
+                      viewModel.openFolderID == nil,
+                      draggingItem == nil,
+                      viewModel.pageCount > 1 else { return }
+
+                let dx = value.translation.width
+                let dy = value.translation.height
+                if !isMouseSwipingPage {
+                    guard abs(dx) >= abs(dy) * 0.7 else { return }
+                    isMouseSwipingPage = true
+                }
+
+                let resistance: CGFloat
+                if (dx > 0 && viewModel.currentPage == 0) ||
+                    (dx < 0 && viewModel.currentPage >= viewModel.pageCount - 1) {
+                    resistance = 0.25
+                } else {
+                    resistance = 1.0
+                }
+                viewModel.pageSwipeOffset = dx * resistance
+            }
+            .onEnded { value in
+                guard isMouseSwipingPage else { return }
+                let dx = value.translation.width
+                let predicted = value.predictedEndTranslation.width
+                let threshold = max(64.0, pageWidth * 0.08)
+
+                if (dx < -threshold || predicted < -threshold * 1.4) && viewModel.currentPage < viewModel.pageCount - 1 {
+                    viewModel.nextPage()
+                } else if (dx > threshold || predicted > threshold * 1.4) && viewModel.currentPage > 0 {
+                    viewModel.previousPage()
+                } else {
+                    viewModel.pageSwipeOffset = 0
+                }
+
+                // Clear flag on next tick so trailing tap recognizer cannot dismiss the launcher
+                DispatchQueue.main.async {
+                    isMouseSwipingPage = false
+                }
+            }
+    }
+
     private var insertionBar: some View {
         Capsule()
             .fill(Color.white.opacity(0.90))
@@ -391,7 +459,7 @@ struct LauncherRootView: View {
             dropIntent = nextIntent
         }
 
-        let edgeZone: CGFloat = 88
+        let edgeZone: CGFloat = 110
         let newEdge: DragEdgeSide?
         if point.x < edgeZone && viewModel.currentPage > 0 {
             newEdge = .left
@@ -409,19 +477,24 @@ struct LauncherRootView: View {
 
             if let newEdge {
                 edgeFlipTask = Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(480))
-                    guard !Task.isCancelled, draggingItem != nil, activeEdgeSide == newEdge else { return }
-                    switch newEdge {
-                    case .left:
-                        if viewModel.currentPage > 0 {
-                            viewModel.goToPage(viewModel.currentPage - 1)
+                    try? await Task.sleep(for: .milliseconds(380))
+                    while !Task.isCancelled, draggingItem != nil, activeEdgeSide == newEdge {
+                        switch newEdge {
+                        case .left:
+                            if viewModel.currentPage > 0 {
+                                viewModel.goToPage(viewModel.currentPage - 1)
+                            } else {
+                                return
+                            }
+                        case .right:
+                            if viewModel.currentPage < viewModel.pageCount - 1 {
+                                viewModel.goToPage(viewModel.currentPage + 1)
+                            } else {
+                                return
+                            }
                         }
-                    case .right:
-                        if viewModel.currentPage < viewModel.pageCount - 1 {
-                            viewModel.goToPage(viewModel.currentPage + 1)
-                        }
+                        try? await Task.sleep(for: .milliseconds(650))
                     }
-                    activeEdgeSide = nil
                 }
             }
         }
@@ -432,6 +505,7 @@ struct LauncherRootView: View {
         edgeFlipTask = nil
         activeEdgeSide = nil
         draggingItem = nil
+        dragOriginPage = nil
         dropIntent = nil
     }
 
