@@ -8,6 +8,7 @@ import Observation
 final class LauncherViewModel {
     private(set) var allApps: [AppItem] = []
     private(set) var appsByKey: [String: AppItem] = [:]
+    /// Read-only display projection for the current monitor and hidden app filters.
     private(set) var layout: GridLayout = GridLayout()
     private(set) var settings: AppSettings
     private(set) var dimensions: GridDimensions
@@ -19,7 +20,7 @@ final class LauncherViewModel {
         didSet {
             if oldValue != searchQuery {
                 if !searchQuery.isEmpty, openFolderID != nil {
-                    openFolderID = nil
+                    closeFolder()
                 }
                 updateSearchSelection()
             }
@@ -27,21 +28,28 @@ final class LauncherViewModel {
     }
 
     var currentPage: Int = 0
-    /// Live horizontal offset during trackpad swipe gesture (in points).
+    /// Live horizontal offset during trackpad/wheel swipe gesture (in points).
     var pageSwipeOffset: CGFloat = 0
     /// Keyboard-selected index on the current page (or within search results when searching).
     var selectedIndex: Int? = nil
     /// Currently open folder overlay ID, if any.
     var openFolderID: UUID? = nil
-    /// Tracks whether a folder name field is currently being edited (prevents global Return/Esc from closing launcher).
+    /// Keyboard-selected index inside the currently open folder (4-column grid).
+    var folderSelectedIndex: Int? = nil
+    /// Tracks whether a folder name field is currently being edited (prevents global Return/Esc interception).
     var isEditingFolderName: Bool = false
 
     let iconCache: IconCache
     private let store: LayoutStore
     private let scanner: AppScanner
     private var watcher: DirectoryWatcher?
+
+    /// Persisted canonical layout preserving hidden apps' exact slots and primary-screen page structure.
+    private var canonicalLayout: GridLayout = GridLayout()
     private var hasLoadedPersistedLayout = false
+    private var pendingRefresh = false
     private var lastScreenSize: CGSize
+    private var canonicalScreenSize: CGSize
 
     var onRequestClose: (() -> Void)?
     var onAppLaunched: (() -> Void)?
@@ -58,11 +66,12 @@ final class LauncherViewModel {
         let loadedSettings = store.loadSettings()
         self.settings = loadedSettings
 
-        let screenFrame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1512, height: 982)
-        self.lastScreenSize = screenFrame.size
+        let primaryFrame = NSScreen.screens.first?.frame ?? NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1512, height: 982)
+        self.canonicalScreenSize = primaryFrame.size
+        self.lastScreenSize = primaryFrame.size
         self.dimensions = GridDimensions.calculate(
-            screenWidth: Double(screenFrame.width),
-            screenHeight: Double(screenFrame.height),
+            screenWidth: Double(primaryFrame.width),
+            screenHeight: Double(primaryFrame.height),
             settings: loadedSettings
         )
 
@@ -87,7 +96,7 @@ final class LauncherViewModel {
 
     var searchResults: [AppItem] {
         guard isSearching else { return [] }
-        let hidden = Set(settings.hiddenAppKeys)
+        let hidden = hiddenAppKeysSet
         let visibleApps = allApps.filter { !hidden.contains($0.id) }
         return AppSearchEngine.search(query: searchQuery, in: visibleApps)
     }
@@ -110,17 +119,36 @@ final class LauncherViewModel {
         Set(settings.hiddenAppKeys)
     }
 
+    private var canonicalItemsPerPage: Int {
+        GridDimensions.calculate(
+            screenWidth: Double(canonicalScreenSize.width),
+            screenHeight: Double(canonicalScreenSize.height),
+            settings: settings
+        ).itemsPerPage
+    }
+
     // MARK: - Lifecycle & Scanning
 
     func initialLoadAndWarmup() async {
         await refreshApps()
     }
 
+    /// Scans application directories and coalesces concurrent triggers so no FSEvent change during a scan is dropped.
     func refreshApps() async {
-        guard !isScanning else { return }
+        if isScanning {
+            pendingRefresh = true
+            return
+        }
         isScanning = true
         defer { isScanning = false }
 
+        repeat {
+            pendingRefresh = false
+            await performSingleRefresh()
+        } while pendingRefresh
+    }
+
+    private func performSingleRefresh() async {
         let scanner = self.scanner
         let scanned = await Task.detached(priority: .userInitiated) {
             scanner.scan()
@@ -129,21 +157,22 @@ final class LauncherViewModel {
         self.allApps = scanned
         self.appsByKey = Dictionary(uniqueKeysWithValues: scanned.map { ($0.id, $0) })
 
-        let baseLayout: GridLayout
+        let baseCanonical: GridLayout
         if !hasLoadedPersistedLayout {
-            baseLayout = store.loadLayout() ?? self.layout
+            baseCanonical = store.loadLayout() ?? self.canonicalLayout
             hasLoadedPersistedLayout = true
         } else {
-            baseLayout = self.layout
+            baseCanonical = self.canonicalLayout
         }
 
-        let reconciled = LayoutEngine.reconcile(
-            layout: baseLayout,
+        // Reconcile canonical layout WITHOUT stripping hidden apps so un-hiding restores exact slots
+        let reconciledCanonical = LayoutEngine.reconcile(
+            layout: baseCanonical,
             installedApps: scanned,
-            hiddenKeys: hiddenAppKeysSet,
-            itemsPerPage: dimensions.itemsPerPage
+            hiddenKeys: [],
+            itemsPerPage: canonicalItemsPerPage
         )
-        applyLayoutUpdate(reconciled, persist: true)
+        applyCanonicalUpdate(reconciledCanonical, persist: true)
 
         // Prewarm current page icons immediately, then remaining icons in background
         let currentPageKeys = Set(currentPageItems.flatMap { item -> [String] in
@@ -171,6 +200,7 @@ final class LauncherViewModel {
         }
     }
 
+    /// Updates the display projection for the target monitor without mutating or persisting canonical layout.
     func updateScreenSize(_ size: CGSize) {
         lastScreenSize = size
         let nextDimensions = GridDimensions.calculate(
@@ -180,13 +210,7 @@ final class LauncherViewModel {
         )
         guard nextDimensions != dimensions else { return }
         dimensions = nextDimensions
-        let reconciled = LayoutEngine.reconcile(
-            layout: layout,
-            installedApps: allApps,
-            hiddenKeys: hiddenAppKeysSet,
-            itemsPerPage: dimensions.itemsPerPage
-        )
-        applyLayoutUpdate(reconciled, persist: false)
+        rebuildDisplayLayout()
     }
 
     func prepareForShow(screenSize: CGSize) {
@@ -195,6 +219,7 @@ final class LauncherViewModel {
         pageSwipeOffset = 0
         selectedIndex = nil
         openFolderID = nil
+        folderSelectedIndex = nil
         isEditingFolderName = false
         if currentPage >= pageCount {
             currentPage = max(0, pageCount - 1)
@@ -228,13 +253,15 @@ final class LauncherViewModel {
         settings.gridMode = mode
         try? store.saveSettings(settings)
         recalculateDimensions()
+
+        // When user explicitly changes fixed grid dimensions, reflow canonical layout accordingly
         let reconciled = LayoutEngine.reconcile(
-            layout: layout,
+            layout: canonicalLayout,
             installedApps: allApps,
-            hiddenKeys: hiddenAppKeysSet,
-            itemsPerPage: dimensions.itemsPerPage
+            hiddenKeys: [],
+            itemsPerPage: canonicalItemsPerPage
         )
-        applyLayoutUpdate(reconciled, persist: true)
+        applyCanonicalUpdate(reconciled, persist: true)
     }
 
     func setAppHidden(_ key: String, hidden: Bool) {
@@ -246,126 +273,138 @@ final class LauncherViewModel {
         }
         settings.hiddenAppKeys = Array(set).sorted()
         try? store.saveSettings(settings)
-
-        let reconciled = LayoutEngine.reconcile(
-            layout: layout,
-            installedApps: allApps,
-            hiddenKeys: set,
-            itemsPerPage: dimensions.itemsPerPage
-        )
-        applyLayoutUpdate(reconciled, persist: true)
+        // Canonical layout retains original position; just re-project visible display layout!
+        rebuildDisplayLayout()
     }
 
     func showAllHiddenApps() {
         guard !settings.hiddenAppKeys.isEmpty else { return }
         settings.hiddenAppKeys = []
         try? store.saveSettings(settings)
-
-        let reconciled = LayoutEngine.reconcile(
-            layout: layout,
-            installedApps: allApps,
-            hiddenKeys: [],
-            itemsPerPage: dimensions.itemsPerPage
-        )
-        applyLayoutUpdate(reconciled, persist: true)
+        rebuildDisplayLayout()
     }
 
     func resetLayout() {
-        openFolderID = nil
-        isEditingFolderName = false
+        closeFolder()
         let fresh = LayoutEngine.buildDefaultLayout(
             apps: allApps,
-            hiddenKeys: hiddenAppKeysSet,
-            itemsPerPage: dimensions.itemsPerPage
+            hiddenKeys: [],
+            itemsPerPage: canonicalItemsPerPage
         )
         currentPage = 0
-        applyLayoutUpdate(fresh, persist: true)
+        applyCanonicalUpdate(fresh, persist: true)
     }
 
     // MARK: - Drag & Drop and Folder Operations
 
+    func moveTopLevelItemRelativeToAnchor(
+        itemID: String,
+        anchorID: String,
+        placeAfter: Bool
+    ) {
+        let updated = LayoutEngine.moveItemRelativeToAnchor(
+            in: canonicalLayout,
+            itemID: itemID,
+            anchorID: anchorID,
+            placeAfter: placeAfter,
+            itemsPerPage: canonicalItemsPerPage
+        )
+        applyCanonicalUpdate(updated, persist: true)
+        if let displayLoc = LayoutEngine.locateItem(id: itemID, in: layout) {
+            currentPage = displayLoc.pageIndex
+        }
+    }
+
     func moveTopLevelItem(itemID: String, toPage: Int, toIndex: Int) {
-        guard let loc = LayoutEngine.locateItem(id: itemID, in: layout) else { return }
+        guard let loc = LayoutEngine.locateItem(id: itemID, in: canonicalLayout) else { return }
         let updated = LayoutEngine.moveItem(
-            in: layout,
+            in: canonicalLayout,
             fromPage: loc.pageIndex,
             fromIndex: loc.itemIndex,
             toPage: toPage,
             toIndex: toIndex,
-            itemsPerPage: dimensions.itemsPerPage
+            itemsPerPage: canonicalItemsPerPage
         )
-        applyLayoutUpdate(updated, persist: true)
-        if let newLoc = LayoutEngine.locateItem(id: itemID, in: updated) {
-            currentPage = newLoc.pageIndex
+        applyCanonicalUpdate(updated, persist: true)
+        if let displayLoc = LayoutEngine.locateItem(id: itemID, in: layout) {
+            currentPage = displayLoc.pageIndex
         }
+    }
+
+    func moveTopLevelItemToNewTrailingPage(itemID: String) {
+        let newCanonicalPage = canonicalLayout.pages.count
+        moveTopLevelItem(itemID: itemID, toPage: newCanonicalPage, toIndex: 0)
     }
 
     @discardableResult
     func mergeAppsIntoFolder(draggedAppKey: String, ontoAppKey targetAppKey: String) -> UUID? {
         let result = LayoutEngine.createFolder(
-            in: layout,
+            in: canonicalLayout,
             draggedAppKey: draggedAppKey,
             ontoAppKey: targetAppKey,
             defaultName: "新建文件夹"
         )
         guard let folderID = result.folderID else { return nil }
-        applyLayoutUpdate(result.layout, persist: true)
+        applyCanonicalUpdate(result.layout, persist: true)
         return folderID
     }
 
     func addAppToFolder(appKey: String, folderID: UUID) {
         let updated = LayoutEngine.addAppToFolder(
-            in: layout,
+            in: canonicalLayout,
             appKey: appKey,
             folderID: folderID
         )
-        applyLayoutUpdate(updated, persist: true)
+        applyCanonicalUpdate(updated, persist: true)
     }
 
-    func openFolder(_ id: UUID) {
-        guard LayoutEngine.folder(withID: id, in: layout) != nil else { return }
+    func openFolder(_ id: UUID, selectFirst: Bool = false) {
+        guard let folder = LayoutEngine.folder(withID: id, in: layout), !folder.appKeys.isEmpty else { return }
         openFolderID = id
+        folderSelectedIndex = selectFirst ? 0 : nil
         isEditingFolderName = false
     }
 
     func closeFolder() {
         openFolderID = nil
+        folderSelectedIndex = nil
         isEditingFolderName = false
     }
 
     func renameFolder(id: UUID, newName: String) {
-        let updated = LayoutEngine.renameFolder(in: layout, folderID: id, newName: newName)
-        applyLayoutUpdate(updated, persist: true)
+        let updated = LayoutEngine.renameFolder(in: canonicalLayout, folderID: id, newName: newName)
+        applyCanonicalUpdate(updated, persist: true)
     }
 
-    func reorderAppInFolder(folderID: UUID, fromIndex: Int, toIndex: Int) {
+    func reorderAppInFolder(folderID: UUID, fromAppKey: String, toAppKey: String) {
+        guard let canonicalFolder = LayoutEngine.folder(withID: folderID, in: canonicalLayout),
+              let fromIdx = canonicalFolder.appKeys.firstIndex(of: fromAppKey),
+              let toIdx = canonicalFolder.appKeys.firstIndex(of: toAppKey) else {
+            return
+        }
         let updated = LayoutEngine.reorderAppInFolder(
-            in: layout,
+            in: canonicalLayout,
             folderID: folderID,
-            fromIndex: fromIndex,
-            toIndex: toIndex
+            fromIndex: fromIdx,
+            toIndex: toIdx
         )
-        applyLayoutUpdate(updated, persist: true)
+        applyCanonicalUpdate(updated, persist: true)
     }
 
     func removeAppFromFolder(
         appKey: String,
-        folderID: UUID,
-        targetPageIndex: Int? = nil,
-        targetItemIndex: Int? = nil
+        folderID: UUID
     ) {
         let updated = LayoutEngine.removeAppFromFolder(
-            in: layout,
+            in: canonicalLayout,
             appKey: appKey,
             folderID: folderID,
-            targetPageIndex: targetPageIndex ?? currentPage,
-            targetItemIndex: targetItemIndex,
-            itemsPerPage: dimensions.itemsPerPage
+            itemsPerPage: canonicalItemsPerPage
         )
-        applyLayoutUpdate(updated, persist: true)
+        applyCanonicalUpdate(updated, persist: true)
     }
 
-    // MARK: - Launching
+    // MARK: - Launching & Context Actions
 
     func launchApp(_ app: AppItem) {
         let config = NSWorkspace.OpenConfiguration()
@@ -385,17 +424,16 @@ final class LauncherViewModel {
     }
 
     func didTrashApp(_ app: AppItem) async {
-        iconCache.invalidate(key: app.id)
+        iconCache.invalidate(app: app)
         await refreshApps()
     }
 
     func launchSelectedOrFirst() {
-        if openFolderID != nil {
-            if let folder = openFolder,
-               let firstKey = folder.appKeys.first,
-               let app = appsByKey[firstKey] {
-                launchApp(app)
-            }
+        if let folder = openFolder {
+            let apps = folder.appKeys.compactMap { appsByKey[$0] }
+            guard !apps.isEmpty else { return }
+            let idx = min(max(0, folderSelectedIndex ?? 0), apps.count - 1)
+            launchApp(apps[idx])
             return
         }
 
@@ -416,7 +454,7 @@ final class LauncherViewModel {
                 launchApp(app)
             }
         case .folder(let folder):
-            openFolder(folder.id)
+            openFolder(folder.id, selectFirst: true)
         }
     }
 
@@ -442,7 +480,10 @@ final class LauncherViewModel {
     }
 
     func handleArrowKey(_ direction: ArrowDirection) {
-        guard openFolderID == nil else { return }
+        if openFolderID != nil {
+            moveSelectionInOpenFolder(direction)
+            return
+        }
         if isSearching {
             moveSelectionInSearch(direction)
         } else {
@@ -464,17 +505,32 @@ final class LauncherViewModel {
         )
     }
 
-    private func applyLayoutUpdate(_ nextLayout: GridLayout, persist: Bool) {
-        self.layout = nextLayout
-        if currentPage >= max(1, nextLayout.pages.count) {
-            currentPage = max(0, nextLayout.pages.count - 1)
-        }
-        if let openID = openFolderID, LayoutEngine.folder(withID: openID, in: nextLayout) == nil {
-            openFolderID = nil
-            isEditingFolderName = false
-        }
+    private func applyCanonicalUpdate(_ nextCanonical: GridLayout, persist: Bool) {
+        self.canonicalLayout = nextCanonical
         if persist {
-            try? store.saveLayout(nextLayout)
+            try? store.saveLayout(nextCanonical)
+        }
+        rebuildDisplayLayout()
+    }
+
+    private func rebuildDisplayLayout() {
+        let projected = LayoutEngine.visibleLayout(
+            from: canonicalLayout,
+            hiddenKeys: hiddenAppKeysSet,
+            itemsPerPage: dimensions.itemsPerPage
+        )
+        self.layout = projected
+        if currentPage >= max(1, projected.pages.count) {
+            currentPage = max(0, projected.pages.count - 1)
+        }
+        if let openID = openFolderID {
+            if let folder = LayoutEngine.folder(withID: openID, in: projected), !folder.appKeys.isEmpty {
+                if let idx = folderSelectedIndex {
+                    folderSelectedIndex = min(idx, folder.appKeys.count - 1)
+                }
+            } else {
+                closeFolder()
+            }
         }
     }
 
@@ -484,6 +540,32 @@ final class LauncherViewModel {
         } else {
             selectedIndex = nil
         }
+    }
+
+    private func moveSelectionInOpenFolder(_ direction: ArrowDirection) {
+        guard let folder = openFolder else { return }
+        let count = folder.appKeys.compactMap { appsByKey[$0] }.count
+        guard count > 0 else {
+            folderSelectedIndex = nil
+            return
+        }
+        let cols = 4
+        guard let current = folderSelectedIndex else {
+            folderSelectedIndex = (direction == .up || direction == .left) ? (count - 1) : 0
+            return
+        }
+        let next: Int
+        switch direction {
+        case .left:
+            next = max(0, current - 1)
+        case .right:
+            next = min(count - 1, current + 1)
+        case .up:
+            next = max(0, current - cols)
+        case .down:
+            next = min(count - 1, current + cols)
+        }
+        folderSelectedIndex = next
     }
 
     private func moveSelectionInSearch(_ direction: ArrowDirection) {

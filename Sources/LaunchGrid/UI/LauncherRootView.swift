@@ -1,5 +1,6 @@
 import AppKit
 import LaunchGridCore
+import Observation
 import SwiftUI
 
 private struct GridItemFramesKey: PreferenceKey {
@@ -12,7 +13,8 @@ private struct GridItemFramesKey: PreferenceKey {
 private enum GridDropIntent: Equatable {
     case createFolder(ontoAppKey: String, targetID: String)
     case addToFolder(folderID: UUID, targetID: String)
-    case insert(page: Int, index: Int, anchorID: String?, placeAfter: Bool)
+    case insertRelative(anchorID: String, placeAfter: Bool)
+    case appendToPage(page: Int)
     case moveToNewTrailingPage
 }
 
@@ -21,13 +23,21 @@ private enum DragEdgeSide: Equatable {
     case right
 }
 
+/// Isolated observable pointer position so dragging only invalidates the floating icon preview
+/// instead of recomputing the entire multi-page grid on every pointer move.
+@MainActor
+@Observable
+private final class GridDragCursorState {
+    var location: CGPoint = .zero
+}
+
 struct LauncherRootView: View {
     @Bindable var viewModel: LauncherViewModel
     var onRegisterSearchField: ((NSTextField) -> Void)?
 
     @State private var itemFrames: [String: CGRect] = [:]
     @State private var draggingItem: LaunchGridCore.GridItem? = nil
-    @State private var dragLocation: CGPoint = .zero
+    @State private var dragCursor = GridDragCursorState()
     @State private var dropIntent: GridDropIntent? = nil
     @State private var activeEdgeSide: DragEdgeSide? = nil
     @State private var edgeFlipTask: Task<Void, Never>? = nil
@@ -78,14 +88,19 @@ struct LauncherRootView: View {
 
                 // Cross-page drag edge indicators
                 if draggingItem != nil {
-                    dragEdgeIndicators(canvasSize: size)
+                    dragEdgeIndicators()
                 }
 
-                // Floating preview of dragged item
+                // Isolated floating preview of dragged item
                 if let draggingItem {
-                    draggedItemPreview(item: draggingItem)
-                        .position(dragLocation)
-                        .allowsHitTesting(false)
+                    GridDragPreviewOverlay(
+                        item: draggingItem,
+                        appsByKey: viewModel.appsByKey,
+                        iconCache: viewModel.iconCache,
+                        iconSize: viewModel.dimensions.iconSize,
+                        revision: viewModel.iconWarmupRevision,
+                        cursorState: dragCursor
+                    )
                 }
 
                 // Open folder modal overlay
@@ -281,7 +296,7 @@ struct LauncherRootView: View {
                 if let app = viewModel.appsByKey[key] {
                     AppTileView(
                         app: app,
-                        icon: viewModel.iconCache.icon(for: app),
+                        iconCache: viewModel.iconCache,
                         iconSize: viewModel.dimensions.iconSize,
                         isSelected: isSelected,
                         isFolderMergeTarget: isFolderMergeTarget,
@@ -301,7 +316,7 @@ struct LauncherRootView: View {
                     isFolderMergeTarget: isFolderMergeTarget,
                     revision: viewModel.iconWarmupRevision
                 ) {
-                    viewModel.openFolder(folder.id)
+                    viewModel.openFolder(folder.id, selectFirst: false)
                 }
             }
         }
@@ -337,7 +352,7 @@ struct LauncherRootView: View {
                         draggingItem = item
                         viewModel.selectedIndex = nil
                     }
-                    dragLocation = value.location
+                    dragCursor.location = value.location
                     updateDragState(draggedItem: item, at: value.location, canvasSize: canvasSize)
                 }
                 .onEnded { value in
@@ -371,7 +386,10 @@ struct LauncherRootView: View {
         at point: CGPoint,
         canvasSize: CGSize
     ) {
-        dropIntent = resolveDropIntent(draggedItem: draggedItem, at: point, canvasSize: canvasSize)
+        let nextIntent = resolveDropIntent(draggedItem: draggedItem, at: point, canvasSize: canvasSize)
+        if dropIntent != nextIntent {
+            dropIntent = nextIntent
+        }
 
         let edgeZone: CGFloat = 88
         let newEdge: DragEdgeSide?
@@ -403,7 +421,6 @@ struct LauncherRootView: View {
                             viewModel.goToPage(viewModel.currentPage + 1)
                         }
                     }
-                    // Allow repeated edge flip if user keeps holding at the edge
                     activeEdgeSide = nil
                 }
             }
@@ -423,7 +440,6 @@ struct LauncherRootView: View {
         at point: CGPoint,
         canvasSize: CGSize
     ) -> GridDropIntent? {
-        // Dropping on the far right edge of the last page creates a brand-new trailing page
         if point.x > canvasSize.width - 76 &&
             viewModel.currentPage == viewModel.pageCount - 1 &&
             viewModel.currentPageItems.count > 1 {
@@ -438,13 +454,12 @@ struct LauncherRootView: View {
             isDraggingApp = nil
         }
 
-        for (idx, candidate) in items.enumerated() {
+        for candidate in items {
             guard candidate.id != draggedItem.id,
                   let rect = itemFrames[candidate.id] else {
                 continue
             }
 
-            // Center ~56% box triggers folder creation / adding to folder (when dragging an app)
             let mergeRect = rect.insetBy(dx: rect.width * 0.22, dy: rect.height * 0.22)
             if isDraggingApp != nil, mergeRect.contains(point) {
                 switch candidate {
@@ -455,29 +470,19 @@ struct LauncherRootView: View {
                 }
             }
 
-            // Outer band triggers precise before/after reordering
             let expandedRect = rect.insetBy(dx: -12, dy: -12)
             if expandedRect.contains(point) {
                 let placeAfter = point.x >= rect.midX
-                let insertIdx = placeAfter ? idx + 1 : idx
-                return .insert(
-                    page: viewModel.currentPage,
-                    index: insertIdx,
-                    anchorID: candidate.id,
-                    placeAfter: placeAfter
-                )
+                return .insertRelative(anchorID: candidate.id, placeAfter: placeAfter)
             }
         }
 
-        // Dropped in open area of current page (e.g. after dragging across pages)
         if let loc = LayoutEngine.locateItem(id: draggedItem.id, in: viewModel.layout),
            loc.pageIndex != viewModel.currentPage {
-            return .insert(
-                page: viewModel.currentPage,
-                index: items.count,
-                anchorID: nil,
-                placeAfter: true
-            )
+            if let lastItem = items.last, lastItem.id != draggedItem.id {
+                return .insertRelative(anchorID: lastItem.id, placeAfter: true)
+            }
+            return .appendToPage(page: viewModel.currentPage)
         }
         return nil
     }
@@ -492,29 +497,20 @@ struct LauncherRootView: View {
             if case .app(let draggedKey) = draggedItem {
                 viewModel.addAppToFolder(appKey: draggedKey, folderID: folderID)
             }
-        case .insert(let targetPage, let rawIndex, _, _):
-            guard let sourceLoc = LayoutEngine.locateItem(id: draggedItem.id, in: viewModel.layout) else {
-                return
-            }
-            var adjustedIndex = rawIndex
-            if sourceLoc.pageIndex == targetPage && sourceLoc.itemIndex < rawIndex {
-                adjustedIndex -= 1
-            }
-            if sourceLoc.pageIndex == targetPage && sourceLoc.itemIndex == adjustedIndex {
-                return
-            }
+        case .insertRelative(let anchorID, let placeAfter):
+            viewModel.moveTopLevelItemRelativeToAnchor(
+                itemID: draggedItem.id,
+                anchorID: anchorID,
+                placeAfter: placeAfter
+            )
+        case .appendToPage(let targetPage):
             viewModel.moveTopLevelItem(
                 itemID: draggedItem.id,
                 toPage: targetPage,
-                toIndex: max(0, adjustedIndex)
+                toIndex: Int.max
             )
         case .moveToNewTrailingPage:
-            let newPageIdx = viewModel.layout.pages.count
-            viewModel.moveTopLevelItem(
-                itemID: draggedItem.id,
-                toPage: newPageIdx,
-                toIndex: 0
-            )
+            viewModel.moveTopLevelItemToNewTrailingPage(itemID: draggedItem.id)
         }
     }
 
@@ -528,14 +524,14 @@ struct LauncherRootView: View {
     }
 
     private func insertionEdge(for itemID: String) -> HorizontalEdge? {
-        if case .insert(_, _, let anchorID, let placeAfter) = dropIntent, anchorID == itemID {
+        if case .insertRelative(let anchorID, let placeAfter) = dropIntent, anchorID == itemID {
             return placeAfter ? .trailing : .leading
         }
         return nil
     }
 
     @ViewBuilder
-    private func dragEdgeIndicators(canvasSize: CGSize) -> some View {
+    private func dragEdgeIndicators() -> some View {
         HStack {
             if activeEdgeSide == .left && viewModel.currentPage > 0 {
                 edgePill(icon: "chevron.left", title: "上一页")
@@ -577,43 +573,7 @@ struct LauncherRootView: View {
         )
     }
 
-    @ViewBuilder
-    private func draggedItemPreview(item: LaunchGridCore.GridItem) -> some View {
-        let iconSize = viewModel.dimensions.iconSize
-        switch item {
-        case .app(let key):
-            if let app = viewModel.appsByKey[key] {
-                VStack(spacing: 8) {
-                    Image(nsImage: viewModel.iconCache.icon(for: app))
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: iconSize, height: iconSize)
-                        .shadow(color: .black.opacity(0.45), radius: 14, x: 0, y: 8)
-                        .scaleEffect(1.12)
-
-                    Text(app.displayName)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 3, x: 0, y: 1)
-                }
-            }
-        case .folder(let folder):
-            FolderTileView(
-                folder: folder,
-                appsByKey: viewModel.appsByKey,
-                iconCache: viewModel.iconCache,
-                iconSize: iconSize,
-                isSelected: false,
-                isFolderMergeTarget: false,
-                revision: viewModel.iconWarmupRevision,
-                onOpen: {}
-            )
-            .scaleEffect(1.08)
-            .shadow(color: .black.opacity(0.42), radius: 14, x: 0, y: 8)
-        }
-    }
-
-    // MARK: - Search Results
+    // MARK: - Search Results (with Auto-Scroll on Keyboard Selection)
 
     private func searchResultsView(availableSize: CGSize) -> some View {
         let results = viewModel.searchResults
@@ -635,25 +595,34 @@ struct LauncherRootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVGrid(columns: columns, alignment: .center, spacing: 26) {
-                        ForEach(Array(results.enumerated()), id: \.element.id) { index, app in
-                            AppTileView(
-                                app: app,
-                                icon: viewModel.iconCache.icon(for: app),
-                                iconSize: viewModel.dimensions.iconSize,
-                                isSelected: viewModel.selectedIndex == index,
-                                isFolderMergeTarget: false,
-                                revision: viewModel.iconWarmupRevision,
-                                onLaunch: { viewModel.launchApp(app) },
-                                onRevealInFinder: { viewModel.revealInFinder(app) },
-                                onMoveToTrash: { viewModel.requestMoveToTrash(app) }
-                            )
+                ScrollViewReader { scrollProxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVGrid(columns: columns, alignment: .center, spacing: 26) {
+                            ForEach(Array(results.enumerated()), id: \.element.id) { index, app in
+                                AppTileView(
+                                    app: app,
+                                    iconCache: viewModel.iconCache,
+                                    iconSize: viewModel.dimensions.iconSize,
+                                    isSelected: viewModel.selectedIndex == index,
+                                    isFolderMergeTarget: false,
+                                    revision: viewModel.iconWarmupRevision,
+                                    onLaunch: { viewModel.launchApp(app) },
+                                    onRevealInFinder: { viewModel.revealInFinder(app) },
+                                    onMoveToTrash: { viewModel.requestMoveToTrash(app) }
+                                )
+                                .id(app.id)
+                            }
+                        }
+                        .padding(.horizontal, horizontalInset)
+                        .padding(.top, 10)
+                        .padding(.bottom, 24)
+                    }
+                    .onChange(of: viewModel.selectedIndex) { _, newIdx in
+                        guard let newIdx, results.indices.contains(newIdx) else { return }
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            scrollProxy.scrollTo(results[newIdx].id, anchor: .center)
                         }
                     }
-                    .padding(.horizontal, horizontalInset)
-                    .padding(.top, 10)
-                    .padding(.bottom, 24)
                 }
             }
         }
@@ -684,6 +653,57 @@ struct LauncherRootView: View {
             }
         }
         .frame(height: 24)
+    }
+}
+
+// MARK: - Isolated Floating Drag Preview
+
+private struct GridDragPreviewOverlay: View {
+    let item: LaunchGridCore.GridItem
+    let appsByKey: [String: AppItem]
+    let iconCache: IconCache
+    let iconSize: Double
+    let revision: Int
+    let cursorState: GridDragCursorState
+
+    var body: some View {
+        Group {
+            switch item {
+            case .app(let key):
+                if let app = appsByKey[key] {
+                    VStack(spacing: 8) {
+                        AsyncAppIconView(
+                            app: app,
+                            iconCache: iconCache,
+                            size: iconSize,
+                            revision: revision
+                        )
+                        .shadow(color: .black.opacity(0.45), radius: 14, x: 0, y: 8)
+                        .scaleEffect(1.12)
+
+                        Text(app.displayName)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.6), radius: 3, x: 0, y: 1)
+                    }
+                }
+            case .folder(let folder):
+                FolderTileView(
+                    folder: folder,
+                    appsByKey: appsByKey,
+                    iconCache: iconCache,
+                    iconSize: iconSize,
+                    isSelected: false,
+                    isFolderMergeTarget: false,
+                    revision: revision,
+                    onOpen: {}
+                )
+                .scaleEffect(1.08)
+                .shadow(color: .black.opacity(0.42), radius: 14, x: 0, y: 8)
+            }
+        }
+        .position(cursorState.location)
+        .allowsHitTesting(false)
     }
 }
 
@@ -722,7 +742,7 @@ struct AppContextMenuContent: View {
 
 private struct AppTileView: View {
     let app: AppItem
-    let icon: NSImage
+    let iconCache: IconCache
     let iconSize: Double
     let isSelected: Bool
     let isFolderMergeTarget: Bool
@@ -734,7 +754,6 @@ private struct AppTileView: View {
     @State private var isHovering = false
 
     var body: some View {
-        let _ = revision
         VStack(spacing: 8) {
             ZStack {
                 if isFolderMergeTarget {
@@ -748,15 +767,16 @@ private struct AppTileView: View {
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
 
-                Image(nsImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .antialiased(true)
-                    .frame(width: iconSize, height: iconSize)
-                    .shadow(color: .black.opacity(0.32), radius: 8, x: 0, y: 4)
-                    .scaleEffect(isFolderMergeTarget ? 0.88 : (isHovering ? 1.06 : 1.0))
-                    .animation(.easeOut(duration: 0.14), value: isHovering)
-                    .animation(.easeOut(duration: 0.14), value: isFolderMergeTarget)
+                AsyncAppIconView(
+                    app: app,
+                    iconCache: iconCache,
+                    size: iconSize,
+                    revision: revision
+                )
+                .shadow(color: .black.opacity(0.32), radius: 8, x: 0, y: 4)
+                .scaleEffect(isFolderMergeTarget ? 0.88 : (isHovering ? 1.06 : 1.0))
+                .animation(.easeOut(duration: 0.14), value: isHovering)
+                .animation(.easeOut(duration: 0.14), value: isFolderMergeTarget)
             }
             .frame(width: iconSize + 14, height: iconSize + 14)
 
@@ -817,7 +837,6 @@ private struct FolderTileView: View {
     @State private var isHovering = false
 
     var body: some View {
-        let _ = revision
         let previewKeys = Array(folder.appKeys.prefix(9))
         let innerPadding = max(7, iconSize * 0.10)
         let miniGap: CGFloat = 3
@@ -842,10 +861,12 @@ private struct FolderTileView: View {
                 ) {
                     ForEach(previewKeys, id: \.self) { key in
                         if let app = appsByKey[key] {
-                            Image(nsImage: iconCache.icon(for: app))
-                                .resizable()
-                                .interpolation(.high)
-                                .frame(width: miniSize, height: miniSize)
+                            AsyncAppIconView(
+                                app: app,
+                                iconCache: iconCache,
+                                size: miniSize,
+                                revision: revision
+                            )
                         }
                     }
                 }
