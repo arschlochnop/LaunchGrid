@@ -67,7 +67,7 @@ macOS 26 (Tahoe) removed the classic fullscreen Launchpad grid. **LaunchGrid** i
 ## Build & Install
 
 ### Option 1: Download Prebuilt Universal Binary (Recommended)
-1. Download `LaunchGrid-v0.3.0-macOS-universal.zip` from [GitHub Releases](https://github.com/arschlochnop/LaunchGrid/releases/latest) (Apple Silicon & Intel, ~2.2 MB).
+1. Download the latest `LaunchGrid-*-macOS-universal.zip` from [GitHub Releases](https://github.com/arschlochnop/LaunchGrid/releases/latest) (Apple Silicon & Intel, ~2.2 MB).
 2. Unzip and move `LaunchGrid.app` to `/Applications`.
 3. Because the release is ad-hoc signed (not Apple notarized), clear the quarantine flag if macOS Gatekeeper warns on first launch:
    ```bash
@@ -91,7 +91,7 @@ The bundled app is created at `build/LaunchGrid.app` (with an original CoreGraph
 ```bash
 ./scripts/test.sh
 ```
-Includes **20 Swift Testing unit tests** across 4 suites covering app scanning, `FSEvents` directory watching, Pinyin & multi-mode search ranking (including 250-app latency), layout reconciliation/folders/JSON persistence, Trash protection policy, and multi-device scroll paging.
+Includes **23 Swift Testing unit tests** across 4 suites covering app scanning (symlinks, dual-version Bundle IDs, icon cache invalidation), `FSEvents` directory watching, Pinyin & multi-mode search ranking (including 250-app latency), multi-display layout projection & lossless hide/unhide, folder lifecycle, Trash protection policy, and multi-device scroll paging.
 
 ---
 

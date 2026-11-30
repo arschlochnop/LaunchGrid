@@ -94,7 +94,7 @@ macOS 26（Tahoe）移除了旧版经典全屏 Launchpad（启动台）。如果
 ## 安装与构建
 
 ### 方式一：直接下载预构建通用版（推荐）
-1. 前往 [GitHub Releases](https://github.com/arschlochnop/LaunchGrid/releases/latest) 下载 `LaunchGrid-v0.3.0-macOS-universal.zip`（支持 Apple Silicon & Intel，约 2.2 MB）。
+1. 前往 [GitHub Releases](https://github.com/arschlochnop/LaunchGrid/releases/latest) 下载最新版 `LaunchGrid-*-macOS-universal.zip`（支持 Apple Silicon & Intel，约 2.2 MB）。
 2. 解压后将 `LaunchGrid.app` 拖入 `/Applications`。
 3. 由于使用本地 ad-hoc 签名（未经 Apple 公证），首次运行如遇系统隔离提示，在终端执行一次：
    ```bash
@@ -124,7 +124,7 @@ cd LaunchGrid
 ```bash
 ./scripts/test.sh
 ```
-当前包含 4 个测试套件共 **20 项单元测试**，覆盖目录扫描（含一层子目录、符号链接与去重）、`FSEvents` 监听、中文拼音转换与 250 应用搜索性能、布局增删合并与文件夹生命周期、JSON 持久化、系统应用删除保护以及多设备滚轮/触控板翻页状态机。
+当前包含 4 个测试套件共 **23 项单元测试**，覆盖目录扫描（含一层子目录、符号链接去重、同 Bundle ID 共存与图标版本缓存键）、`FSEvents` 监听、中文拼音转换与 250 应用搜索性能、多屏布局投影隔离、隐藏恢复原位、文件夹生命周期、JSON 持久化、系统应用删除保护以及多设备滚轮/触控板翻页状态机。
 
 ---
 

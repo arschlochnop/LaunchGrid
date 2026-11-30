@@ -8,8 +8,8 @@ CONFIG="release"
 UNIVERSAL=1
 APP_NAME="LaunchGrid"
 BUNDLE_ID="com.launchgrid.app"
-VERSION="0.3.0"
-BUILD_NUM="3"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+BUILD_NUM="${BUILD_NUM:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
