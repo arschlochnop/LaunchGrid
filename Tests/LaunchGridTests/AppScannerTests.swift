@@ -1,0 +1,127 @@
+import Foundation
+import Testing
+@testable import LaunchGridCore
+
+@Suite("应用扫描器")
+struct AppScannerTests {
+    private func createMockApp(
+        at url: URL,
+        bundleID: String,
+        displayName: String
+    ) throws {
+        let fm = FileManager.default
+        let contentsDir = url.appendingPathComponent("Contents", isDirectory: true)
+        try fm.createDirectory(at: contentsDir, withIntermediateDirectories: true)
+
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": bundleID,
+            "CFBundleDisplayName": displayName,
+            "CFBundleName": displayName,
+            "CFBundlePackageType": "APPL"
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try data.write(to: contentsDir.appendingPathComponent("Info.plist"))
+    }
+
+    @Test("扫描根目录与一层子目录，忽略深层目录、包内嵌套与损坏文件")
+    func scansExpectedDepthAndSkipsInvalidEntries() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("LaunchGridScannerTest-\(UUID().uuidString)", isDirectory: true)
+        let dirA = root.appendingPathComponent("AppsA", isDirectory: true)
+        let dirB = root.appendingPathComponent("AppsB", isDirectory: true)
+        let external = root.appendingPathComponent("External", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+
+        try fm.createDirectory(at: dirA, withIntermediateDirectories: true)
+        try fm.createDirectory(at: dirB, withIntermediateDirectories: true)
+        try fm.createDirectory(at: external, withIntermediateDirectories: true)
+
+        // 1. 顶层正常应用
+        let topApp = dirA.appendingPathComponent("Alpha.app", isDirectory: true)
+        try createMockApp(at: topApp, bundleID: "com.test.alpha", displayName: "Alpha")
+
+        // 2. .app 内部嵌套的 helper .app（应被忽略）
+        let nestedHelper = topApp.appendingPathComponent("Contents/Helpers/Inner.app", isDirectory: true)
+        try createMockApp(at: nestedHelper, bundleID: "com.test.inner", displayName: "Inner")
+
+        // 3. 一层子目录 Utilities 下的应用（应被包含）
+        let utilApp = dirA.appendingPathComponent("Utilities/Console.app", isDirectory: true)
+        try createMockApp(at: utilApp, bundleID: "com.test.console", displayName: "Console")
+
+        // 4. 二层子目录下的应用（应被忽略）
+        let deepApp = dirA.appendingPathComponent("Utilities/Sub/Deep.app", isDirectory: true)
+        try createMockApp(at: deepApp, bundleID: "com.test.deep", displayName: "Deep")
+
+        // 5. 指向外部真实 .app 的符号链接（应解析并包含）
+        let realSymlinkTarget = external.appendingPathComponent("Linked.app", isDirectory: true)
+        try createMockApp(at: realSymlinkTarget, bundleID: "com.test.linked", displayName: "Linked")
+        try fm.createSymbolicLink(
+            at: dirA.appendingPathComponent("Linked.app"),
+            withDestinationURL: realSymlinkTarget
+        )
+
+        // 6. 非目录的假 .app 文件（应安全跳过）
+        try Data("not a bundle".utf8).write(to: dirA.appendingPathComponent("Broken.app"))
+
+        // 7. 跨目录重复 bundleID（去重，优先保留 dirA 版本）
+        let dupApp = dirB.appendingPathComponent("AlphaDuplicate.app", isDirectory: true)
+        try createMockApp(at: dupApp, bundleID: "com.test.alpha", displayName: "Alpha Copy")
+
+        // 8. 排除列表中的应用
+        let selfApp = dirB.appendingPathComponent("LaunchGrid.app", isDirectory: true)
+        try createMockApp(at: selfApp, bundleID: "com.launchgrid.app", displayName: "LaunchGrid")
+
+        let scanner = AppScanner(
+            searchDirectories: [dirA, dirB],
+            maxSubdirectoryDepth: 1,
+            excludedBundleIdentifiers: ["com.launchgrid.app"]
+        )
+
+        let scanned = scanner.scan()
+        let ids = Set(scanned.map(\.id))
+
+        #expect(ids == ["com.test.alpha", "com.test.console", "com.test.linked"])
+        #expect(scanned.first(where: { $0.id == "com.test.alpha" })?.displayName == "Alpha")
+    }
+
+    @Test("目录监听器在新增或删除应用后触发回调")
+    func directoryWatcherFiresOnAppChange() async throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("LaunchGridWatchTest-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = 0
+            func increment() {
+                lock.lock()
+                value += 1
+                lock.unlock()
+            }
+            var count: Int {
+                lock.lock()
+                defer { lock.unlock() }
+                return value
+            }
+        }
+
+        let counter = Counter()
+        let watcher = DirectoryWatcher(directories: [dir], debounceInterval: 0.15) {
+            counter.increment()
+        }
+        watcher.start()
+        defer { watcher.stop() }
+
+        try await Task.sleep(for: .milliseconds(120))
+        let newApp = dir.appendingPathComponent("Added.app", isDirectory: true)
+        try createMockApp(at: newApp, bundleID: "com.test.added", displayName: "Added")
+
+        // Poll up to 2 seconds for FSEvents + debounce
+        for _ in 0..<20 {
+            if counter.count > 0 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(counter.count >= 1)
+    }
+}
