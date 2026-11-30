@@ -124,4 +124,14 @@ struct AppScannerTests {
         }
         #expect(counter.count >= 1)
     }
+
+    @Test("右键移到废纸篓策略：保护系统卷应用，允许用户与标准应用目录")
+    func trashEligibilityPolicy() {
+        #expect(!AppActionPolicy.canMoveToTrash(url: URL(fileURLWithPath: "/System/Applications/Calculator.app")))
+        #expect(!AppActionPolicy.canMoveToTrash(url: URL(fileURLWithPath: "/System/Cryptexes/App/System/Applications/Safari.app")))
+        #expect(AppActionPolicy.canMoveToTrash(url: URL(fileURLWithPath: "/Applications/WeChat.app")))
+        let homeApp = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications/Custom.app")
+        #expect(AppActionPolicy.canMoveToTrash(url: homeApp))
+    }
 }
