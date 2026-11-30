@@ -5,7 +5,7 @@ import SwiftUI
 
 final class LauncherPanel: NSPanel {
     override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
+    override var canBecomeMain: Bool { false }
 }
 
 @MainActor
@@ -20,6 +20,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var isAnimatingOut = false
     private var isShowingPanel = false
     private var isPresentingModalAlert = false
+    private var lastShowTimestamp: CFAbsoluteTime = 0
 
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
@@ -36,15 +37,19 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         let initialFrame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1512, height: 982)
         let panel = LauncherPanel(
             contentRect: initialFrame,
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.isFloatingPanel = true
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.worksWhenModal = true
+        // Above Fullscreen apps, Dock, and Menu Bar, while staying below NSMenu (.popUpMenu = 101)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isMovable = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
@@ -117,6 +122,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         let targetScreen = currentTargetScreen()
         let frame = targetScreen.frame
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.setFrame(frame, display: true)
         effectView.frame = NSRect(origin: .zero, size: frame.size)
         hostingView.frame = effectView.bounds
@@ -128,8 +134,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         panel.alphaValue = 0.0
         applyScaleTransform(1.055, animated: false)
 
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        // Do NOT call NSApp.activate here: keeping the panel non-activating allows it to float
+        // directly over native macOS Fullscreen Spaces without triggering a Space switch.
+        lastShowTimestamp = CFAbsoluteTimeGetCurrent()
+        panel.orderFrontRegardless()
+        panel.makeKey()
         isShowingPanel = true
 
         focusSearchField()
@@ -234,7 +243,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 self.isShowingPanel = false
                 self.isAnimatingOut = false
                 self.applyScaleTransform(1.0, animated: false)
-                if shouldRestore, let appToRestore, !appToRestore.isTerminated {
+                if shouldRestore && NSApp.isActive, let appToRestore, !appToRestore.isTerminated {
                     appToRestore.activate()
                 }
             }
@@ -249,6 +258,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     func focusSearchField() {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isShowingPanel, let field = self.searchTextField else { return }
+            self.panel.makeKey()
             self.panel.makeFirstResponder(field)
             if let editor = field.currentEditor() {
                 let len = (field.stringValue as NSString).length
@@ -258,8 +268,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        // Keep panel visible while a Trash confirmation alert or system auth prompt is active
+        // Keep panel visible while a Trash confirmation alert is active or right as it opens
         guard !isPresentingModalAlert else { return }
+        guard CFAbsoluteTimeGetCurrent() - lastShowTimestamp > 0.15 else { return }
         if isVisible {
             hide(restorePreviousApp: false)
         }
