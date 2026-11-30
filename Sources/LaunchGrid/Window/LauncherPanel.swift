@@ -1,4 +1,5 @@
 import AppKit
+import LaunchGridCore
 import QuartzCore
 import SwiftUI
 
@@ -18,6 +19,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var launchedAppDuringSession = false
     private var isAnimatingOut = false
     private var isShowingPanel = false
+    private var isPresentingModalAlert = false
 
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
@@ -257,9 +259,53 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        // Keep clean behavior when user switches away (e.g. opens Settings window)
+        // Keep panel visible while a Trash confirmation alert or system auth prompt is active
+        guard !isPresentingModalAlert else { return }
         if isVisible {
             hide(restorePreviousApp: false)
+        }
+    }
+
+    func confirmAndMoveToTrash(_ app: AppItem) {
+        guard AppActionPolicy.canMoveToTrash(url: app.url) else { return }
+
+        isPresentingModalAlert = true
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "确定要将「\(app.displayName)」移到废纸篓吗？"
+        alert.informativeText = "路径：\(app.url.path)\n\n移到废纸篓后，可随时在访达的废纸篓中放回原处。"
+        let trashButton = alert.addButton(withTitle: "移到废纸篓")
+        trashButton.hasDestructiveAction = true
+        alert.addButton(withTitle: "取消")
+        alert.window.level = NSWindow.Level(rawValue: panel.level.rawValue + 1)
+
+        let response = alert.runModal()
+        guard response == .alertFirstButtonReturn else {
+            isPresentingModalAlert = false
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+
+        NSWorkspace.shared.recycle([app.url]) { [weak self] _, error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let error {
+                    let errAlert = NSAlert()
+                    errAlert.alertStyle = .critical
+                    errAlert.messageText = "无法将「\(app.displayName)」移到废纸篓"
+                    errAlert.informativeText = error.localizedDescription
+                    errAlert.addButton(withTitle: "好")
+                    errAlert.window.level = NSWindow.Level(rawValue: self.panel.level.rawValue + 1)
+                    errAlert.runModal()
+                } else {
+                    await self.viewModel.didTrashApp(app)
+                }
+                self.isPresentingModalAlert = false
+                if self.isShowingPanel {
+                    NSApp.activate(ignoringOtherApps: true)
+                    self.panel.makeKeyAndOrderFront(nil)
+                }
+            }
         }
     }
 

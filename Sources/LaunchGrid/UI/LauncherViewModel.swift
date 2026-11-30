@@ -47,6 +47,7 @@ final class LauncherViewModel {
     var onAppLaunched: (() -> Void)?
     var onRequestOpenSettings: (() -> Void)?
     var onHotKeyConfigChanged: ((HotKeyConfig) -> HotKeyStatus)?
+    var onRequestMoveToTrash: ((AppItem) -> Void)?
 
     init(
         store: LayoutStore = LayoutStore(),
@@ -371,6 +372,21 @@ final class LauncherViewModel {
         config.activates = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: config) { _, _ in }
         onAppLaunched?()
+    }
+
+    func revealInFinder(_ app: AppItem) {
+        NSWorkspace.shared.activateFileViewerSelecting([app.url])
+        onAppLaunched?()
+    }
+
+    func requestMoveToTrash(_ app: AppItem) {
+        guard AppActionPolicy.canMoveToTrash(url: app.url) else { return }
+        onRequestMoveToTrash?(app)
+    }
+
+    func didTrashApp(_ app: AppItem) async {
+        iconCache.invalidate(key: app.id)
+        await refreshApps()
     }
 
     func launchSelectedOrFirst() {

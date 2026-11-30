@@ -285,10 +285,11 @@ struct LauncherRootView: View {
                         iconSize: viewModel.dimensions.iconSize,
                         isSelected: isSelected,
                         isFolderMergeTarget: isFolderMergeTarget,
-                        revision: viewModel.iconWarmupRevision
-                    ) {
-                        viewModel.launchApp(app)
-                    }
+                        revision: viewModel.iconWarmupRevision,
+                        onLaunch: { viewModel.launchApp(app) },
+                        onRevealInFinder: { viewModel.revealInFinder(app) },
+                        onMoveToTrash: { viewModel.requestMoveToTrash(app) }
+                    )
                 }
             case .folder(let folder):
                 FolderTileView(
@@ -643,10 +644,11 @@ struct LauncherRootView: View {
                                 iconSize: viewModel.dimensions.iconSize,
                                 isSelected: viewModel.selectedIndex == index,
                                 isFolderMergeTarget: false,
-                                revision: viewModel.iconWarmupRevision
-                            ) {
-                                viewModel.launchApp(app)
-                            }
+                                revision: viewModel.iconWarmupRevision,
+                                onLaunch: { viewModel.launchApp(app) },
+                                onRevealInFinder: { viewModel.revealInFinder(app) },
+                                onMoveToTrash: { viewModel.requestMoveToTrash(app) }
+                            )
                         }
                     }
                     .padding(.horizontal, horizontalInset)
@@ -685,6 +687,37 @@ struct LauncherRootView: View {
     }
 }
 
+// MARK: - App Context Menu
+
+struct AppContextMenuContent: View {
+    let app: AppItem
+    let onRevealInFinder: () -> Void
+    let onMoveToTrash: () -> Void
+
+    var body: some View {
+        Button {
+            onRevealInFinder()
+        } label: {
+            Label("在访达中显示", systemImage: "folder")
+        }
+
+        Divider()
+
+        if AppActionPolicy.canMoveToTrash(url: app.url) {
+            Button(role: .destructive) {
+                onMoveToTrash()
+            } label: {
+                Label("移到废纸篓", systemImage: "trash")
+            }
+        } else {
+            Button {} label: {
+                Label("移到废纸篓（系统应用受保护）", systemImage: "trash.slash")
+            }
+            .disabled(true)
+        }
+    }
+}
+
 // MARK: - App Icon Tile
 
 private struct AppTileView: View {
@@ -695,6 +728,8 @@ private struct AppTileView: View {
     let isFolderMergeTarget: Bool
     let revision: Int
     let onLaunch: () -> Void
+    let onRevealInFinder: () -> Void
+    let onMoveToTrash: () -> Void
 
     @State private var isHovering = false
 
@@ -753,6 +788,13 @@ private struct AppTileView: View {
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture {
             onLaunch()
+        }
+        .contextMenu {
+            AppContextMenuContent(
+                app: app,
+                onRevealInFinder: onRevealInFinder,
+                onMoveToTrash: onMoveToTrash
+            )
         }
         .onHover { hovering in
             isHovering = hovering

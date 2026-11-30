@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.onHotKeyConfigChanged = { [weak self] newConfig in
             self?.hotKeyManager.register(newConfig) ?? .unregistered
         }
+        viewModel.onRequestMoveToTrash = { [weak self] app in
+            self?.launcherWindowController.confirmAndMoveToTrash(app)
+        }
 
         let initialStatus = hotKeyManager.register(viewModel.settings.hotKey)
         viewModel.updateHotKeyStatus(initialStatus)

@@ -269,6 +269,19 @@ struct FolderOverlayView: View {
             commitTitleIfNeeded()
             viewModel.launchApp(app)
         }
+        .contextMenu {
+            AppContextMenuContent(
+                app: app,
+                onRevealInFinder: {
+                    commitTitleIfNeeded()
+                    viewModel.revealInFinder(app)
+                },
+                onMoveToTrash: {
+                    commitTitleIfNeeded()
+                    viewModel.requestMoveToTrash(app)
+                }
+            )
+        }
         .gesture(
             DragGesture(minimumDistance: 8, coordinateSpace: .named("launchgrid.folder.canvas"))
                 .onChanged { value in
