@@ -23,11 +23,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
+    private var swipeMonitor: Any?
 
-    // Trackpad swipe state
-    private var accumulatedSwipeX: CGFloat = 0
-    private var swipeLockedForGesture = false
-    private var lastWheelPageTurnTime: CFAbsoluteTime = 0
+    private var scrollPagingEngine = ScrollPagingEngine()
+    private var scrollIdleResetTask: Task<Void, Never>?
 
     weak var searchTextField: NSTextField?
 
@@ -371,6 +370,21 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             self.handleScrollWheel(event)
             return nil
         }
+
+        swipeMonitor = NSEvent.addLocalMonitorForEvents(matching: .swipe) { [weak self] event in
+            guard let self, self.isVisible, event.window === self.panel else {
+                return event
+            }
+            guard self.viewModel.openFolderID == nil, !self.viewModel.isSearching else {
+                return event
+            }
+            if event.deltaX < 0 {
+                self.viewModel.nextPage()
+            } else if event.deltaX > 0 {
+                self.viewModel.previousPage()
+            }
+            return nil
+        }
     }
 
     private func removeEventMonitors() {
@@ -382,8 +396,13 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             NSEvent.removeMonitor(scrollMonitor)
             self.scrollMonitor = nil
         }
-        accumulatedSwipeX = 0
-        swipeLockedForGesture = false
+        if let swipeMonitor {
+            NSEvent.removeMonitor(swipeMonitor)
+            self.swipeMonitor = nil
+        }
+        scrollIdleResetTask?.cancel()
+        scrollIdleResetTask = nil
+        scrollPagingEngine.reset()
     }
 
     private func hasActiveIMEComposition() -> Bool {
@@ -475,81 +494,66 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private func handleScrollWheel(_ event: NSEvent) {
         guard !viewModel.isSearching, viewModel.pageCount > 1 else { return }
 
-        if event.hasPreciseScrollingDeltas {
-            handleTrackpadScroll(event)
-        } else {
-            handleMouseWheelScroll(event)
-        }
-    }
-
-    private func handleTrackpadScroll(_ event: NSEvent) {
-        // Ignore momentum phase completely so a single flick never skips multiple pages
-        if event.momentumPhase != [] {
-            return
-        }
-
-        let phase = event.phase
-        if phase == .began {
-            accumulatedSwipeX = 0
-            swipeLockedForGesture = false
-        }
-
-        guard !swipeLockedForGesture else {
-            if phase == .ended || phase == .cancelled {
-                swipeLockedForGesture = false
-                accumulatedSwipeX = 0
-                viewModel.pageSwipeOffset = 0
-            }
-            return
-        }
-
-        // Primarily horizontal swipe
-        if abs(event.scrollingDeltaX) >= abs(event.scrollingDeltaY) * 0.6 {
-            accumulatedSwipeX += event.scrollingDeltaX
-            let resistance: CGFloat
-            if (accumulatedSwipeX > 0 && viewModel.currentPage == 0) ||
-                (accumulatedSwipeX < 0 && viewModel.currentPage >= viewModel.pageCount - 1) {
-                resistance = 0.25
-            } else {
-                resistance = 1.0
-            }
-            viewModel.pageSwipeOffset = accumulatedSwipeX * resistance
-        }
-
-        if phase == .ended || phase == .cancelled {
-            let threshold = max(80.0, panel.frame.width * 0.08)
-            if accumulatedSwipeX < -threshold && viewModel.currentPage < viewModel.pageCount - 1 {
-                viewModel.nextPage()
-            } else if accumulatedSwipeX > threshold && viewModel.currentPage > 0 {
-                viewModel.previousPage()
-            } else {
-                viewModel.pageSwipeOffset = 0
-            }
-            accumulatedSwipeX = 0
-            swipeLockedForGesture = true
-        }
-    }
-
-    private func handleMouseWheelScroll(_ event: NSEvent) {
-        let now = CFAbsoluteTimeGetCurrent()
-        guard now - lastWheelPageTurnTime > 0.24 else { return }
-
-        let primaryDelta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
-            ? event.scrollingDeltaX
+        // Fall back to legacy deltaX/deltaY if scrollingDeltaX/Y are both zero (some third-party mouse drivers)
+        let dx = (event.scrollingDeltaX == 0 && event.scrollingDeltaY == 0)
+            ? event.deltaX * 10
+            : event.scrollingDeltaX
+        let dy = (event.scrollingDeltaX == 0 && event.scrollingDeltaY == 0)
+            ? event.deltaY * 10
             : event.scrollingDeltaY
 
-        guard abs(primaryDelta) > 0.5 else { return }
+        let mapped = ScrollPagingEngine.Event(
+            deltaX: dx,
+            deltaY: dy,
+            hasPreciseDeltas: event.hasPreciseScrollingDeltas,
+            phase: mapScrollPhase(event.phase),
+            momentumPhase: mapScrollPhase(event.momentumPhase),
+            timestamp: CFAbsoluteTimeGetCurrent()
+        )
 
-        if primaryDelta < 0 {
-            if viewModel.currentPage < viewModel.pageCount - 1 {
-                viewModel.nextPage()
-                lastWheelPageTurnTime = now
+        let action = scrollPagingEngine.process(
+            mapped,
+            currentPage: viewModel.currentPage,
+            pageCount: viewModel.pageCount,
+            pageWidth: panel.frame.width
+        )
+
+        switch action {
+        case .none:
+            break
+        case .updateOffset(let offset):
+            viewModel.pageSwipeOffset = offset
+            if mapped.phase == .none {
+                scheduleScrollIdleReset()
             }
-        } else {
-            if viewModel.currentPage > 0 {
-                viewModel.previousPage()
-                lastWheelPageTurnTime = now
+        case .nextPage:
+            scrollIdleResetTask?.cancel()
+            viewModel.nextPage()
+        case .previousPage:
+            scrollIdleResetTask?.cancel()
+            viewModel.previousPage()
+        case .cancelOffset:
+            scrollIdleResetTask?.cancel()
+            viewModel.pageSwipeOffset = 0
+        }
+    }
+
+    private func scheduleScrollIdleReset() {
+        scrollIdleResetTask?.cancel()
+        scrollIdleResetTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(160))
+            guard !Task.isCancelled, let self else { return }
+            if self.scrollPagingEngine.handleIdleTimeout() == .cancelOffset {
+                self.viewModel.pageSwipeOffset = 0
             }
         }
+    }
+
+    private func mapScrollPhase(_ phase: NSEvent.Phase) -> ScrollPagingEngine.Phase {
+        if phase.contains(.began) { return .began }
+        if phase.contains(.changed) { return .changed }
+        if phase.contains(.ended) { return .ended }
+        if phase.contains(.cancelled) { return .cancelled }
+        return .none
     }
 }
