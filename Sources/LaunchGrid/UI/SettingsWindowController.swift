@@ -42,6 +42,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    #if DEBUG
     func captureSnapshot(to url: URL) throws {
         guard let contentView = window?.contentView else { return }
         contentView.layoutSubtreeIfNeeded()
@@ -59,6 +60,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             try png.write(to: url)
         }
     }
+    #endif
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
@@ -336,9 +338,12 @@ private struct SettingsView: View {
             List(filteredApps) { app in
                 let isHidden = hiddenSet.contains(app.id)
                 HStack(spacing: 12) {
-                    Image(nsImage: viewModel.iconCache.icon(for: app))
-                        .resizable()
-                        .frame(width: 28, height: 28)
+                    AsyncAppIconView(
+                        app: app,
+                        iconCache: viewModel.iconCache,
+                        size: 28,
+                        revision: viewModel.iconWarmupRevision
+                    )
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(app.displayName)

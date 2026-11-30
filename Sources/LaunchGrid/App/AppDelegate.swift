@@ -1,8 +1,12 @@
 import AppKit
+import Carbon
 import LaunchGridCore
+import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let logger = Logger(subsystem: "com.launchgrid.app", category: "lifecycle")
+
     private var viewModel: LauncherViewModel!
     private var launcherWindowController: LauncherWindowController!
     private var settingsWindowController: SettingsWindowController!
@@ -13,9 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         setupMainMenu()
 
-        let args = Set(CommandLine.arguments)
+        let store: LayoutStore
+        #if DEBUG
         let dataDir = extractArgumentValue("--data-dir").map { URL(fileURLWithPath: $0, isDirectory: true) }
-        let store = dataDir.map { LayoutStore(baseDirectory: $0) } ?? LayoutStore()
+        store = dataDir.map { LayoutStore(baseDirectory: $0) } ?? LayoutStore()
+        #else
+        store = LayoutStore()
+        #endif
 
         let viewModel = LauncherViewModel(store: store)
         let launcherController = LauncherWindowController(viewModel: viewModel)
@@ -53,22 +61,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let initialStatus = hotKeyManager.register(viewModel.settings.hotKey)
         viewModel.updateHotKeyStatus(initialStatus)
 
-        let startHidden = args.contains("--background")
+        let launchedAsLoginItem = isLaunchedAsLoginItem()
+
+        #if DEBUG
+        let args = Set(CommandLine.arguments)
+        let startHidden = launchedAsLoginItem || args.contains("--background")
         let initialQuery = extractArgumentValue("--search")
         let openSettingsOnLaunch = args.contains("--settings")
         let settingsTabArg = extractArgumentValue("--settings-tab")
         let snapshotPath = extractArgumentValue("--snapshot")
         let initialPage = extractArgumentValue("--page").flatMap(Int.init)
         let openFirstFolder = args.contains("--open-first-folder")
+        #else
+        let startHidden = launchedAsLoginItem
+        #endif
 
         Task { @MainActor in
             let scanStart = CFAbsoluteTimeGetCurrent()
             await viewModel.initialLoadAndWarmup()
             let scanMs = (CFAbsoluteTimeGetCurrent() - scanStart) * 1000.0
-            print(String(format: "[LaunchGrid] Initial scan & icon prewarm finished in %.1f ms (%d apps)", scanMs, viewModel.allApps.count))
-            print("[LaunchGrid] HotKey status: \(self.hotKeyManager.status)")
-            fflush(stdout)
+            Self.logger.info("Initial scan & icon prewarm finished in \(scanMs, format: .fixed(precision: 1)) ms (\(viewModel.allApps.count) apps)")
 
+            #if DEBUG
             if openSettingsOnLaunch {
                 let tab: SettingsTab
                 switch settingsTabArg {
@@ -82,8 +96,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try? settingsController.captureSnapshot(to: URL(fileURLWithPath: snapshotPath))
                     NSApp.terminate(nil)
                 }
-            } else if !startHidden {
+                return
+            }
+            #endif
+
+            if !startHidden {
                 launcherController.show()
+                #if DEBUG
                 if let initialPage {
                     viewModel.goToPage(initialPage)
                 }
@@ -95,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         if case .folder(let folder) = item { return folder.id }
                         return nil
                     }).first {
-                        viewModel.openFolder(folderID)
+                        viewModel.openFolder(folderID, selectFirst: true)
                     }
                 }
                 if let snapshotPath {
@@ -103,6 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try? launcherController.captureSnapshot(to: URL(fileURLWithPath: snapshotPath))
                     NSApp.terminate(nil)
                 }
+                #endif
+            } else {
+                Self.logger.info("Started silently in background (login item or background mode)")
             }
         }
     }
@@ -137,6 +159,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindowController.showWindow()
     }
 
+    /// Detects whether macOS launched this app automatically as a Login Item via SMAppService.
+    private func isLaunchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == AEEventID(kAEOpenApplication),
+              let propData = event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData)) else {
+            return false
+        }
+        return propData.enumCodeValue == DescType(keyAELaunchedAsLogInItem)
+    }
+
     private func setupMainMenu() {
         let mainMenu = NSMenu()
 
@@ -164,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = mainMenu
     }
 
+    #if DEBUG
     private func extractArgumentValue(_ flag: String) -> String? {
         let args = CommandLine.arguments
         guard let idx = args.firstIndex(of: flag), idx + 1 < args.count else {
@@ -171,4 +204,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return args[idx + 1]
     }
+    #endif
 }

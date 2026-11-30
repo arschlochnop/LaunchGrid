@@ -1,5 +1,6 @@
 import AppKit
 import LaunchGridCore
+import os
 import QuartzCore
 import SwiftUI
 
@@ -10,6 +11,7 @@ final class LauncherPanel: NSPanel {
 
 @MainActor
 final class LauncherWindowController: NSObject, NSWindowDelegate {
+    private static let logger = Logger(subsystem: "com.launchgrid.app", category: "window")
     private let viewModel: LauncherViewModel
     private let panel: LauncherPanel
     private let effectView: NSVisualEffectView
@@ -150,18 +152,24 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         applyScaleTransform(1.0, animated: true, duration: 0.18, timing: .easeOut)
         CATransaction.commit()
 
-        let elapsedMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
-        print(String(format: "[LaunchGrid] Launcher shown in %.1f ms (%d apps, screen=%.0fx%.0f)", elapsedMs, viewModel.allApps.count, frame.width, frame.height))
-        fflush(stdout)
+        let syncMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
+        // Measure actual first-frame presentation after SwiftUI layout & CA transaction flush
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.hostingView.layoutSubtreeIfNeeded()
+            CATransaction.flush()
+            let firstFrameMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
+            Self.logger.debug("Launcher show sync=\(syncMs, format: .fixed(precision: 1)) ms, firstFrame=\(firstFrameMs, format: .fixed(precision: 1)) ms (\(self.viewModel.allApps.count) apps, screen=\(Int(frame.width))x\(Int(frame.height)))")
+        }
     }
 
-    /// Renders the live launcher SwiftUI view to a PNG image for visual verification.
+    #if DEBUG
+    /// Renders the live launcher SwiftUI view to a PNG image for debug verification only.
     func captureSnapshot(to url: URL) throws {
         hostingView.layoutSubtreeIfNeeded()
         let bounds = hostingView.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
 
-        // Temporarily detach from NSVisualEffectView fallback fill so transparency composites cleanly over backdrop
         let originalMaterial = effectView.material
         let originalState = effectView.state
         effectView.isHidden = false
@@ -222,6 +230,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             try png.write(to: url)
         }
     }
+    #endif
 
     func hide(restorePreviousApp: Bool = true) {
         guard isShowingPanel, !isAnimatingOut else { return }
