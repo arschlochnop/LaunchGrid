@@ -9,10 +9,11 @@
   </p>
 
   <p>
-    <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="CHANGELOG.md">Changelog</a>
+    <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="https://github.com/arschlochnop/LaunchGrid/releases/latest">Download Latest</a> · <a href="CHANGELOG.md">Changelog</a>
   </p>
 
   <p>
+    <a href="https://github.com/arschlochnop/LaunchGrid/releases/latest"><img src="https://img.shields.io/github/v/release/arschlochnop/LaunchGrid?style=flat-square&color=2EA44F" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-26%2B-000000?style=flat-square&logo=apple" alt="macOS 26+" />
     <img src="https://img.shields.io/badge/Arch-Apple%20Silicon%20%26%20Intel-1F6FEB?style=flat-square" alt="Universal Binary" />
     <img src="https://img.shields.io/badge/Swift-6%20%7C%20SwiftUI%20%2B%20AppKit-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
@@ -65,7 +66,15 @@ macOS 26 (Tahoe) removed the classic fullscreen Launchpad grid. **LaunchGrid** i
 
 ## Build & Install
 
-### Requirements
+### Option 1: Download Prebuilt Universal Binary (Recommended)
+1. Download `LaunchGrid-v0.3.0-macOS-universal.zip` from [GitHub Releases](https://github.com/arschlochnop/LaunchGrid/releases/latest) (Apple Silicon & Intel, ~2.2 MB).
+2. Unzip and move `LaunchGrid.app` to `/Applications`.
+3. Because the release is ad-hoc signed (not Apple notarized), clear the quarantine flag if macOS Gatekeeper warns on first launch:
+   ```bash
+   xattr -cr /Applications/LaunchGrid.app
+   ```
+
+### Option 2: Build from Source
 - **macOS 26+** (Apple Silicon & Intel Universal Binary)
 - Xcode 26+ or Swift 6.2+ Command Line Tools
 

@@ -9,10 +9,11 @@
   </p>
 
   <p>
-    <strong>简体中文</strong> · <a href="README_EN.md">English</a> · <a href="CHANGELOG.md">更新日志</a>
+    <strong>简体中文</strong> · <a href="README_EN.md">English</a> · <a href="https://github.com/arschlochnop/LaunchGrid/releases/latest">下载最新版</a> · <a href="CHANGELOG.md">更新日志</a>
   </p>
 
   <p>
+    <a href="https://github.com/arschlochnop/LaunchGrid/releases/latest"><img src="https://img.shields.io/github/v/release/arschlochnop/LaunchGrid?style=flat-square&color=2EA44F" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-26%2B-000000?style=flat-square&logo=apple" alt="macOS 26+" />
     <img src="https://img.shields.io/badge/Arch-Apple%20Silicon%20%26%20Intel-1F6FEB?style=flat-square" alt="Universal Binary" />
     <img src="https://img.shields.io/badge/Swift-6%20%7C%20SwiftUI%20%2B%20AppKit-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
@@ -92,7 +93,15 @@ macOS 26（Tahoe）移除了旧版经典全屏 Launchpad（启动台）。如果
 
 ## 安装与构建
 
-### 环境要求
+### 方式一：直接下载预构建通用版（推荐）
+1. 前往 [GitHub Releases](https://github.com/arschlochnop/LaunchGrid/releases/latest) 下载 `LaunchGrid-v0.3.0-macOS-universal.zip`（支持 Apple Silicon & Intel，约 2.2 MB）。
+2. 解压后将 `LaunchGrid.app` 拖入 `/Applications`。
+3. 由于使用本地 ad-hoc 签名（未经 Apple 公证），首次运行如遇系统隔离提示，在终端执行一次：
+   ```bash
+   xattr -cr /Applications/LaunchGrid.app
+   ```
+
+### 方式二：从源码自行构建
 - **macOS 26** 及以上（Apple Silicon 与 Intel 通用）
 - Xcode 26+ 或 Swift 6.2+ 命令行工具
 
