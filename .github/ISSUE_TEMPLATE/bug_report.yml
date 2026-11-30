@@ -1,0 +1,29 @@
+name: Bug 反馈 / Bug Report
+description: 反馈使用过程中遇到的问题（如快捷键、全屏唤起、鼠标滚轮、拖拽等）
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 清晰描述你遇到的问题以及预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 打开 LaunchGrid...
+        2. 执行操作...
+        3. 出现异常...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统与硬件环境 / Environment
+      placeholder: "例如：macOS 26.x / MacBook Pro M4 / 外接 4K 显示器 / 罗技 MX Master 3"
+    validations:
+      required: true
