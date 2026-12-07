@@ -91,7 +91,7 @@ The bundled app is created at `build/LaunchGrid.app` (with an original CoreGraph
 ```bash
 ./scripts/test.sh
 ```
-Includes **29 Swift Testing unit tests** across 5 suites covering app scanning (symlinks, dual-version Bundle IDs, icon cache invalidation), `FSEvents` directory watching, Pinyin & multi-mode search ranking (including 250-app latency), multi-display layout projection & lossless hide/unhide, folder lifecycle, Trash protection policy, and multi-device scroll paging.
+Includes **30 Swift Testing unit tests** across 5 suites covering app scanning (symlinks, dual-version Bundle IDs, icon cache invalidation), `FSEvents` directory watching, Pinyin & multi-mode search ranking (including 250-app latency), multi-display layout projection & lossless hide/unhide, folder lifecycle, Trash protection & confirmation key/cancellation policy, and multi-device scroll paging.
 
 ---
 
