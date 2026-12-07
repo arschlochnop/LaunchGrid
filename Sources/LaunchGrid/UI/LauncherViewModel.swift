@@ -65,6 +65,7 @@ final class LauncherViewModel {
     var onAppLaunched: (() -> Void)?
     var onRequestOpenSettings: (() -> Void)?
     var onHotKeyConfigChanged: ((HotKeyConfig) -> HotKeyStatus)?
+    var onRestorePanelFocus: (() -> Void)?
 
     init(
         store: LayoutStore = LayoutStore(),
@@ -443,6 +444,7 @@ final class LauncherViewModel {
     func cancelTrashConfirmation() {
         guard trashConfirmation?.phase == .confirming else { return }
         trashConfirmation = nil
+        onRestorePanelFocus?()
     }
 
     /// Moves the pending app to the Trash. Only valid while waiting for confirmation, so a
@@ -452,6 +454,7 @@ final class LauncherViewModel {
         let app = confirmation.app
         guard AppActionPolicy.canMoveToTrash(url: app.url) else {
             trashConfirmation = nil
+            onRestorePanelFocus?()
             return
         }
 
@@ -459,9 +462,9 @@ final class LauncherViewModel {
         trashConfirmation = confirmation
 
         NSWorkspace.shared.recycle([app.url]) { [weak self] _, error in
-            let failureMessage = error?.localizedDescription
+            let outcome = AppActionPolicy.classifyTrashError(error)
             Task { @MainActor [weak self] in
-                await self?.finishMoveToTrash(app: app, failureMessage: failureMessage)
+                await self?.finishMoveToTrash(app: app, outcome: outcome)
             }
         }
     }
@@ -470,21 +473,30 @@ final class LauncherViewModel {
     func dismissTrashError() {
         guard trashConfirmation?.phase == .failed else { return }
         trashConfirmation = nil
+        onRestorePanelFocus?()
     }
 
-    private func finishMoveToTrash(app: AppItem, failureMessage: String?) async {
-        if let failureMessage {
+    private func finishMoveToTrash(app: AppItem, outcome: TrashOperationOutcome) async {
+        switch outcome {
+        case .failed(let message):
             trashConfirmation = TrashConfirmationState(
                 app: app,
                 phase: .failed,
-                errorMessage: failureMessage
+                errorMessage: message
             )
-            return
+            onRestorePanelFocus?()
+        case .userCancelled:
+            if trashConfirmation?.app.id == app.id {
+                trashConfirmation = nil
+            }
+            onRestorePanelFocus?()
+        case .succeeded:
+            if trashConfirmation?.app.id == app.id {
+                trashConfirmation = nil
+            }
+            await didTrashApp(app)
+            onRestorePanelFocus?()
         }
-        if trashConfirmation?.app.id == app.id {
-            trashConfirmation = nil
-        }
-        await didTrashApp(app)
     }
 
     func didTrashApp(_ app: AppItem) async {

@@ -275,6 +275,18 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Reclaims key-window focus after an overlay or macOS Touch ID / admin prompt completes,
+    /// so Esc / Return / typing immediately work again without clicking the panel.
+    func restoreKeyFocusAfterOverlay() {
+        guard isShowingPanel, !isAnimatingOut else { return }
+        lastShowTimestamp = CFAbsoluteTimeGetCurrent()
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        if viewModel.trashConfirmation == nil && viewModel.openFolderID == nil {
+            focusSearchField()
+        }
+    }
+
     func windowDidResignKey(_ notification: Notification) {
         // Stay on screen while the in-launcher Trash confirmation is waiting for an answer,
         // is deleting, or is showing an error.

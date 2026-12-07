@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import LaunchGridCore
 
@@ -83,5 +84,30 @@ struct TrashConfirmationKeyPolicyTests {
         #expect(Policy.action(for: Input(keyCode: letterA), phase: .failed) == .swallow)
         #expect(Policy.action(for: Input(keyCode: downArrow), phase: .failed) == .swallow)
         #expect(Policy.action(for: Input(keyCode: Policy.returnKeyCode, command: true), phase: .failed) == .swallow)
+    }
+
+    @Test("移到废纸篓结果分类：区分成功、用户取消认证与真实失败")
+    func trashErrorClassification() {
+        #expect(AppActionPolicy.classifyTrashError(nil) == .succeeded)
+
+        let cocoaCancel = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+        #expect(AppActionPolicy.classifyTrashError(cocoaCancel) == .userCancelled)
+
+        let osCancel = NSError(domain: NSOSStatusErrorDomain, code: -128)
+        #expect(AppActionPolicy.classifyTrashError(osCancel) == .userCancelled)
+
+        let wrappedCancel = NSError(
+            domain: NSCocoaErrorDomain,
+            code: NSFileWriteNoPermissionError,
+            userInfo: [NSUnderlyingErrorKey: osCancel]
+        )
+        #expect(AppActionPolicy.classifyTrashError(wrappedCancel) == .userCancelled)
+
+        let permError = NSError(
+            domain: NSCocoaErrorDomain,
+            code: NSFileWriteNoPermissionError,
+            userInfo: [NSLocalizedDescriptionKey: "没有权限"]
+        )
+        #expect(AppActionPolicy.classifyTrashError(permError) == .failed("没有权限"))
     }
 }

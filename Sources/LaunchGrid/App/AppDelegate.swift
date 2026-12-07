@@ -54,6 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.onHotKeyConfigChanged = { [weak self] newConfig in
             self?.hotKeyManager.register(newConfig) ?? .unregistered
         }
+        viewModel.onRestorePanelFocus = { [weak self] in
+            self?.launcherWindowController.restoreKeyFocusAfterOverlay()
+        }
 
         let initialStatus = hotKeyManager.register(viewModel.settings.hotKey)
         viewModel.updateHotKeyStatus(initialStatus)
