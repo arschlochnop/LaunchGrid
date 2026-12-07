@@ -1,6 +1,16 @@
 # 更新日志（Changelog）
 
-## 未发布
+## v0.5.0 (2026-12-07)
+
+### 新增
+- **接入公共外壳库 [MacAppShell](https://github.com/arschlochnop/MacAppShell) (`1.0.0`)**，补齐桌面软件基础闭环能力：
+  - **自动检查更新与安全自替换（`GitHubUpdateChecker` + `UpdateSettingsView`）**：零依赖检查 GitHub Releases 最新版本，支持定时检查与一键下载更新；安装前自动核对 SHA-256、Bundle ID、版本号与代码签名，采用原子目录替换并支持失败自动回滚。
+  - **关于窗口与协议展示（`AboutView` + `AboutWindowController`）**：支持点击复制版本号/构建号、查看 MIT 协议全文弹窗、直达 GitHub 主页与问题反馈。
+  - **防双开与唤醒旧实例（`SingleInstanceGuard`）**：重复启动时自动唤醒已运行实例并退出重复进程。
+  - **配置备份与恢复（`ConfigBackupPanel`）**：通用 JSON 导出 / 导入 `layout.json` 与 `settings.json`（导入后即时刷新布局与快捷键），并支持一键打开数据目录。
+  - **诊断信息与一键反馈（`DiagnosticsReporter`）**：一键复制包含系统版本、架构、屏幕缩放、应用数量与快捷键的环境摘要，或直接预填 GitHub Issue。
+  - **标准 macOS 菜单栏与 Dock 菜单**：补齐「关于 / 检查更新 / 设置 (`⌘,`) / 退出 (`⌘Q`)」「编辑」「窗口 (`⌘M` / `⌘W`)」「帮助」完整菜单结构。
+- **发行打包脚本增强**：`scripts/bundle.sh` 新增 `--zip` 选项，自动生成 `LaunchGrid-v<version>-macOS-universal.zip` 与对应的 `.sha256` 校验文件。
 
 ### Bug 修复
 - **修复「移到废纸篓」确认弹窗被启动器盖住、无法点击的问题**：确认框不再使用独立的系统对话框窗口，改为启动器界面内的确认浮层，在普通桌面、原生全屏空间和副屏上都始终位于最上方。

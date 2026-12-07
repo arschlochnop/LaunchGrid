@@ -6,6 +6,7 @@ cd "$ROOT_DIR"
 
 CONFIG="release"
 UNIVERSAL=1
+MAKE_ZIP=0
 APP_NAME="LaunchGrid"
 BUNDLE_ID="com.launchgrid.app"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
@@ -29,9 +30,13 @@ while [[ $# -gt 0 ]]; do
             UNIVERSAL=1
             shift
             ;;
+        --zip)
+            MAKE_ZIP=1
+            shift
+            ;;
         *)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [--release|--debug] [--universal|--native-only]" >&2
+            echo "Usage: $0 [--release|--debug] [--universal|--native-only] [--zip]" >&2
             exit 1
             ;;
     esac
@@ -117,3 +122,18 @@ codesign --force --deep --sign - "$APP_BUNDLE"
 
 echo "==> Done: $APP_BUNDLE"
 lipo -info "$MACOS_DIR/$APP_NAME"
+
+if [[ "$MAKE_ZIP" -eq 1 ]]; then
+    ARCH_LABEL="universal"
+    if [[ "$UNIVERSAL" -eq 0 ]]; then
+        ARCH_LABEL="$(uname -m)"
+    fi
+    ZIP_NAME="${APP_NAME}-v${VERSION}-macOS-${ARCH_LABEL}.zip"
+    ZIP_PATH="$ROOT_DIR/build/$ZIP_NAME"
+    SHA_PATH="${ZIP_PATH}.sha256"
+    rm -f "$ZIP_PATH" "$SHA_PATH"
+    echo "==> Packaging $ZIP_PATH..."
+    ditto -c -k --keepParent "$APP_BUNDLE" "$ZIP_PATH"
+    (cd "$ROOT_DIR/build" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
+    echo "==> SHA-256: $(cat "$SHA_PATH")"
+fi
