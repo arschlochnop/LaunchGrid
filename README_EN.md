@@ -47,7 +47,7 @@ macOS 26 (Tahoe) removed the classic fullscreen Launchpad grid. **LaunchGrid** i
 - **Instant Type-to-Search (English + Chinese Pinyin)**: Supports localized names, English bundle names, Chinese characters, full Pinyin (`weixin`), Pinyin initials (`wx`), and syllable prefixes (`qqyy`), with full CJK IME composition safety (`hasMarkedText`).
 - **Drag-and-Drop Reordering & Cross-Page Drag**: Reorder apps smoothly, hold near screen edges to flip pages (or drop at the far right of the last page to create a new page), persisted atomically to local JSON.
 - **Folders**: Drag one app onto another to create a folder; open in a centered frosted overlay, click the title to rename inline, reorder inside, drag out to return to the grid, and auto-dissolve when emptied.
-- **Right-Click Context Menu**: *Reveal in Finder* and *Move to Trash* (with confirmation dialog above the fullscreen panel and protection for read-only `/System/` apps).
+- **Right-Click Context Menu**: *Reveal in Finder* and *Move to Trash* (confirmed in an in-launcher overlay — Return never deletes, click the button or press `⌘⌫` — with protection for read-only `/System/` apps).
 - **Permission-Free Global Hotkey & Settings**: Default `⌥Space` via Carbon `RegisterEventHotKey` (no Accessibility permission needed), customizable shortcut recorder, icon size slider (56–120 pt), custom grid rows/columns, per-app hide/unhide list, layout reset, Dock icon toggle, and Launch at Login (`SMAppService`).
 
 ---
@@ -91,7 +91,7 @@ The bundled app is created at `build/LaunchGrid.app` (with an original CoreGraph
 ```bash
 ./scripts/test.sh
 ```
-Includes **23 Swift Testing unit tests** across 4 suites covering app scanning (symlinks, dual-version Bundle IDs, icon cache invalidation), `FSEvents` directory watching, Pinyin & multi-mode search ranking (including 250-app latency), multi-display layout projection & lossless hide/unhide, folder lifecycle, Trash protection policy, and multi-device scroll paging.
+Includes **29 Swift Testing unit tests** across 5 suites covering app scanning (symlinks, dual-version Bundle IDs, icon cache invalidation), `FSEvents` directory watching, Pinyin & multi-mode search ranking (including 250-app latency), multi-display layout projection & lossless hide/unhide, folder lifecycle, Trash protection policy, and multi-device scroll paging.
 
 ---
 
