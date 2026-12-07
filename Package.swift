@@ -17,6 +17,9 @@ let package = Package(
             targets: ["LaunchGrid"]
         )
     ],
+    dependencies: [
+        .package(url: "https://github.com/arschlochnop/MacAppShell.git", from: "1.0.0")
+    ],
     targets: [
         .target(
             name: "LaunchGridCore",
@@ -27,7 +30,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "LaunchGrid",
-            dependencies: ["LaunchGridCore"],
+            dependencies: [
+                "LaunchGridCore",
+                .product(name: "MacAppShell", package: "MacAppShell"),
+                .product(name: "MacAppShellCore", package: "MacAppShell")
+            ],
             path: "Sources/LaunchGrid",
             swiftSettings: [
                 .swiftLanguageMode(.v6)

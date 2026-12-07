@@ -1,19 +1,36 @@
 import AppKit
 import Carbon
 import LaunchGridCore
+import MacAppShell
+import MacAppShellCore
 import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(subsystem: "com.launchgrid.app", category: "lifecycle")
 
+    private let singleInstanceGuard = SingleInstanceGuard()
+    private let launchAtLoginController = LaunchAtLoginController()
+    private let updater = GitHubUpdateChecker(metadata: LaunchGridMetadata.metadata)
+
     private var viewModel: LauncherViewModel!
     private var launcherWindowController: LauncherWindowController!
     private var settingsWindowController: SettingsWindowController!
+    private var aboutWindowController: AboutWindowController!
     private var hotKeyManager: GlobalHotKeyManager!
-    private let launchAtLoginManager = LaunchAtLoginManager()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        let args = Set(CommandLine.arguments)
+        let allowMultiple = args.contains("--data-dir") || args.contains("--allow-multiple")
+        #else
+        let allowMultiple = false
+        #endif
+
+        if !allowMultiple, singleInstanceGuard.terminateIfDuplicate() {
+            return
+        }
+
         NSApp.setActivationPolicy(.regular)
         setupMainMenu()
 
@@ -27,14 +44,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let viewModel = LauncherViewModel(store: store)
         let launcherController = LauncherWindowController(viewModel: viewModel)
+
+        let extraDiagnosticsProvider: () -> [DiagnosticsField] = { [weak self] in
+            self?.buildExtraDiagnostics() ?? []
+        }
+
         let settingsController = SettingsWindowController(
             viewModel: viewModel,
-            launchAtLoginManager: launchAtLoginManager
+            launchAtLoginController: launchAtLoginController,
+            updater: updater,
+            extraDiagnostics: extraDiagnosticsProvider
+        )
+        let aboutController = AboutWindowController(
+            metadata: LaunchGridMetadata.metadata,
+            extraDiagnostics: extraDiagnosticsProvider,
+            onCheckForUpdates: { [weak self] in
+                self?.checkForUpdatesAction()
+            }
         )
 
         self.viewModel = viewModel
         self.launcherWindowController = launcherController
         self.settingsWindowController = settingsController
+        self.aboutWindowController = aboutController
+
+        if !allowMultiple {
+            singleInstanceGuard.observeActivationRequests { [weak self] in
+                self?.launcherWindowController?.show()
+            }
+        }
+
+        updater.onBeforeTerminate = { [weak self] in
+            self?.singleInstanceGuard.stopObserving()
+        }
 
         let hotKeyManager = GlobalHotKeyManager { [weak self] in
             self?.launcherWindowController.toggle()
@@ -61,20 +103,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let initialStatus = hotKeyManager.register(viewModel.settings.hotKey)
         viewModel.updateHotKeyStatus(initialStatus)
 
-        let launchedAsLoginItem = isLaunchedAsLoginItem()
+        let launchedAsLoginItem = LaunchAtLoginController.isLaunchedAsLoginItem()
 
         #if DEBUG
-        let args = Set(CommandLine.arguments)
         let startHidden = launchedAsLoginItem || args.contains("--background")
         let initialQuery = extractArgumentValue("--search")
         let openSettingsOnLaunch = args.contains("--settings")
+        let openAboutOnLaunch = args.contains("--about")
+        let checkUpdateOnLaunch = args.contains("--check-update")
         let settingsTabArg = extractArgumentValue("--settings-tab")
         let snapshotPath = extractArgumentValue("--snapshot")
         let initialPage = extractArgumentValue("--page").flatMap(Int.init)
         let openFirstFolder = args.contains("--open-first-folder")
+        let shouldStartScheduledUpdates = snapshotPath == nil && !allowMultiple
         #else
         let startHidden = launchedAsLoginItem
+        let shouldStartScheduledUpdates = true
         #endif
+
+        if shouldStartScheduledUpdates {
+            updater.startScheduledChecks()
+        }
 
         Task { @MainActor in
             let scanStart = CFAbsoluteTimeGetCurrent()
@@ -83,14 +132,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.logger.info("Initial scan & icon prewarm finished in \(scanMs, format: .fixed(precision: 1)) ms (\(viewModel.allApps.count) apps)")
 
             #if DEBUG
+            if openAboutOnLaunch {
+                aboutController.showWindow()
+                return
+            }
+
             if openSettingsOnLaunch {
                 let tab: SettingsTab
                 switch settingsTabArg {
                 case "appearance": tab = .appearance
                 case "hidden": tab = .hiddenApps
+                case "update": tab = .update
+                case "about": tab = .about
                 default: tab = .general
                 }
                 settingsController.showWindow(initialTab: tab)
+                if checkUpdateOnLaunch {
+                    await updater.check(userInitiated: true, presentAlert: false)
+                }
                 if let snapshotPath {
                     try? await Task.sleep(for: .milliseconds(450))
                     try? settingsController.captureSnapshot(to: URL(fileURLWithPath: snapshotPath))
@@ -140,13 +199,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
+
         let openItem = NSMenuItem(title: "打开 LaunchGrid", action: #selector(toggleLauncherAction), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
 
+        let updateItem = NSMenuItem(title: "检查更新…", action: #selector(checkForUpdatesAction), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         let settingsItem = NSMenuItem(title: "设置…", action: #selector(openSettingsAction), keyEquivalent: "")
         settingsItem.target = self
         menu.addItem(settingsItem)
+
+        menu.addItem(.separator())
+
+        let aboutItem = NSMenuItem(title: "关于 LaunchGrid", action: #selector(openAboutAction), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+
         return menu
     }
 
@@ -159,14 +230,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindowController.showWindow()
     }
 
-    /// Detects whether macOS launched this app automatically as a Login Item via SMAppService.
-    private func isLaunchedAsLoginItem() -> Bool {
-        guard let event = NSAppleEventManager.shared().currentAppleEvent,
-              event.eventID == AEEventID(kAEOpenApplication),
-              let propData = event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData)) else {
-            return false
+    @objc private func openAboutAction() {
+        launcherWindowController.hide(restorePreviousApp: false)
+        aboutWindowController.showWindow()
+    }
+
+    @objc private func checkForUpdatesAction() {
+        launcherWindowController.hide(restorePreviousApp: false)
+        Task { @MainActor in
+            await updater.check(userInitiated: true, presentAlert: true)
         }
-        return propData.enumCodeValue == DescType(keyAELaunchedAsLogInItem)
+    }
+
+    @objc private func openGitHubHomepageAction() {
+        if let url = LaunchGridMetadata.metadata.homepageURL {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func openGitHubIssueAction() {
+        DiagnosticsReporter.openGitHubIssue(
+            metadata: LaunchGridMetadata.metadata,
+            extraFields: buildExtraDiagnostics()
+        )
+    }
+
+    private func buildExtraDiagnostics() -> [DiagnosticsField] {
+        guard let viewModel else { return [] }
+        return [
+            DiagnosticsField(
+                label: "已发现应用",
+                value: "\(viewModel.allApps.count) 个（\(viewModel.pageCount) 页，隐藏 \(viewModel.settings.hiddenAppKeys.count) 个）"
+            ),
+            DiagnosticsField(
+                label: "当前网格",
+                value: "\(viewModel.dimensions.rows) × \(viewModel.dimensions.columns)"
+            ),
+            DiagnosticsField(
+                label: "全局快捷键",
+                value: viewModel.settings.hotKey.displayString
+            ),
+            DiagnosticsField(
+                label: "开机自启动",
+                value: launchAtLoginController.isEnabled ? "已开启" : "未开启"
+            )
+        ]
     }
 
     private func setupMainMenu() {
@@ -175,10 +283,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // App menu
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
+
+        let aboutItem = NSMenuItem(title: "关于 LaunchGrid", action: #selector(openAboutAction), keyEquivalent: "")
+        aboutItem.target = self
+        appMenu.addItem(aboutItem)
+
+        let updateItem = NSMenuItem(title: "检查更新…", action: #selector(checkForUpdatesAction), keyEquivalent: "")
+        updateItem.target = self
+        appMenu.addItem(updateItem)
+
+        appMenu.addItem(.separator())
+
         let settingsItem = NSMenuItem(title: "设置…", action: #selector(openSettingsAction), keyEquivalent: ",")
         settingsItem.target = self
         appMenu.addItem(settingsItem)
+
         appMenu.addItem(.separator())
+
         appMenu.addItem(NSMenuItem(title: "退出 LaunchGrid", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
@@ -192,6 +313,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(NSMenuItem(title: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
+
+        // Window menu (enables ⌘W / ⌘M on Settings and About windows)
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "窗口")
+        windowMenu.addItem(NSMenuItem(title: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        windowMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        // Help menu
+        let helpMenuItem = NSMenuItem()
+        let helpMenu = NSMenu(title: "帮助")
+
+        let homepageItem = NSMenuItem(title: "访问 GitHub 主页", action: #selector(openGitHubHomepageAction), keyEquivalent: "")
+        homepageItem.target = self
+        helpMenu.addItem(homepageItem)
+
+        let issueItem = NSMenuItem(title: "在 GitHub 反馈问题…", action: #selector(openGitHubIssueAction), keyEquivalent: "")
+        issueItem.target = self
+        helpMenu.addItem(issueItem)
+
+        helpMenuItem.submenu = helpMenu
+        mainMenu.addItem(helpMenuItem)
 
         NSApp.mainMenu = mainMenu
     }

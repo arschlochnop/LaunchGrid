@@ -1,21 +1,43 @@
 import AppKit
 import Carbon
 import LaunchGridCore
+import MacAppShell
+import MacAppShellCore
+import Observation
 import SwiftUI
+
+@MainActor
+@Observable
+private final class SettingsNavigationState {
+    var selectedTab: SettingsTab = .general
+}
 
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let viewModel: LauncherViewModel
-    private let launchAtLoginManager: LaunchAtLoginManager
+    private let launchAtLoginController: LaunchAtLoginController
+    private let updater: GitHubUpdateChecker
+    private let extraDiagnostics: () -> [DiagnosticsField]
+    private let navigation = SettingsNavigationState()
     private var window: NSWindow?
 
-    init(viewModel: LauncherViewModel, launchAtLoginManager: LaunchAtLoginManager) {
+    init(
+        viewModel: LauncherViewModel,
+        launchAtLoginController: LaunchAtLoginController,
+        updater: GitHubUpdateChecker,
+        extraDiagnostics: @escaping () -> [DiagnosticsField]
+    ) {
         self.viewModel = viewModel
-        self.launchAtLoginManager = launchAtLoginManager
+        self.launchAtLoginController = launchAtLoginController
+        self.updater = updater
+        self.extraDiagnostics = extraDiagnostics
         super.init()
     }
 
     func showWindow(initialTab: SettingsTab = .general) {
+        navigation.selectedTab = initialTab
+        launchAtLoginController.refresh()
+
         if let existing = window {
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
@@ -24,15 +46,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let contentView = SettingsView(
             viewModel: viewModel,
-            launchAtLoginManager: launchAtLoginManager,
-            initialTab: initialTab
+            launchAtLoginController: launchAtLoginController,
+            updater: updater,
+            navigation: navigation,
+            extraDiagnostics: extraDiagnostics
         )
         let hostingController = NSHostingController(rootView: contentView)
 
         let window = NSWindow(contentViewController: hostingController)
         window.title = "LaunchGrid 设置"
         window.styleMask = [.titled, .closable, .miniaturizable]
-        window.setContentSize(NSSize(width: 560, height: 470))
+        window.setContentSize(NSSize(width: 600, height: 590))
         window.center()
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -67,18 +91,20 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case general = "通用"
     case appearance = "外观与网格"
     case hiddenApps = "隐藏应用"
+    case update = "更新"
+    case about = "关于"
 
     var id: String { rawValue }
 }
 
 private struct SettingsView: View {
     @Bindable var viewModel: LauncherViewModel
-    let launchAtLoginManager: LaunchAtLoginManager
+    let launchAtLoginController: LaunchAtLoginController
+    let updater: GitHubUpdateChecker
+    @Bindable var navigation: SettingsNavigationState
+    let extraDiagnostics: () -> [DiagnosticsField]
 
-    @State private var selectedTab: SettingsTab
     @State private var isRecordingHotKey = false
-    @State private var launchAtLoginEnabled = false
-    @State private var launchAtLoginHint: String?
     @State private var showResetConfirmation = false
 
     // Grid appearance state
@@ -89,19 +115,9 @@ private struct SettingsView: View {
     // Hidden apps filter
     @State private var hiddenSearch = ""
 
-    init(
-        viewModel: LauncherViewModel,
-        launchAtLoginManager: LaunchAtLoginManager,
-        initialTab: SettingsTab = .general
-    ) {
-        self.viewModel = viewModel
-        self.launchAtLoginManager = launchAtLoginManager
-        _selectedTab = State(initialValue: initialTab)
-    }
-
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $selectedTab) {
+            Picker("", selection: $navigation.selectedTab) {
                 ForEach(SettingsTab.allCases) { tab in
                     Text(tab.rawValue).tag(tab)
                 }
@@ -114,20 +130,24 @@ private struct SettingsView: View {
             Divider()
 
             Group {
-                switch selectedTab {
+                switch navigation.selectedTab {
                 case .general:
                     generalTab
                 case .appearance:
                     appearanceTab
                 case .hiddenApps:
                     hiddenAppsTab
+                case .update:
+                    updateTab
+                case .about:
+                    aboutTab
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 560, height: 470)
+        .frame(width: 600, height: 590)
         .onAppear {
-            refreshLoginState()
+            launchAtLoginController.refresh()
             syncGridStateFromSettings()
         }
         .alert("重置所有应用布局？", isPresented: $showResetConfirmation) {
@@ -165,24 +185,7 @@ private struct SettingsView: View {
             }
 
             Section("系统集成") {
-                Toggle("开机自动启动", isOn: $launchAtLoginEnabled)
-                    .disabled(!launchAtLoginManager.isRunningFromAppBundle)
-                    .onChange(of: launchAtLoginEnabled) { _, newValue in
-                        let result = launchAtLoginManager.setEnabled(newValue)
-                        switch result {
-                        case .success(let state):
-                            applyLoginState(state)
-                        case .failure(let error):
-                            launchAtLoginHint = "设置失败：\(error.localizedDescription)"
-                            refreshLoginState()
-                        }
-                    }
-
-                if let launchAtLoginHint {
-                    Text(launchAtLoginHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                LaunchAtLoginToggle(controller: launchAtLoginController)
 
                 Text("多显示器环境下，唤起时将自动显示在鼠标光标所在的屏幕上。")
                     .font(.caption)
@@ -212,6 +215,19 @@ private struct SettingsView: View {
                     Button("重置布局", role: .destructive) {
                         showResetConfirmation = true
                     }
+                }
+            }
+
+            Section("配置备份与恢复") {
+                ConfigBackupPanel(
+                    configuration: ConfigBackupConfiguration(
+                        appName: LaunchGridMetadata.metadata.appName,
+                        dataDirectory: viewModel.dataDirectoryURL,
+                        fileNames: ["layout.json", "settings.json"]
+                    )
+                ) { _ in
+                    viewModel.reloadFromStore()
+                    syncGridStateFromSettings()
                 }
             }
         }
@@ -372,6 +388,40 @@ private struct SettingsView: View {
         }
     }
 
+    // MARK: - Tab 4: Update
+
+    private var updateTab: some View {
+        UpdateSettingsView(updater: updater)
+    }
+
+    // MARK: - Tab 5: About
+
+    private var aboutTab: some View {
+        VStack(spacing: 0) {
+            AboutView(
+                metadata: LaunchGridMetadata.metadata,
+                extraDiagnostics: extraDiagnostics
+            ) {
+                Task {
+                    await updater.check(userInitiated: true, presentAlert: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            Form {
+                Section("支持与诊断") {
+                    DiagnosticsButtonsView(
+                        metadata: LaunchGridMetadata.metadata,
+                        extraFields: extraDiagnostics
+                    )
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(height: 120)
+        }
+    }
+
     // MARK: - Helpers
 
     @ViewBuilder
@@ -402,27 +452,6 @@ private struct SettingsView: View {
             useCustomGrid = true
             customRows = rows
             customColumns = cols
-        }
-    }
-
-    private func refreshLoginState() {
-        applyLoginState(launchAtLoginManager.currentState())
-    }
-
-    private func applyLoginState(_ state: LaunchAtLoginManager.State) {
-        switch state {
-        case .enabled:
-            launchAtLoginEnabled = true
-            launchAtLoginHint = nil
-        case .disabled:
-            launchAtLoginEnabled = false
-            launchAtLoginHint = nil
-        case .requiresApproval:
-            launchAtLoginEnabled = true
-            launchAtLoginHint = "请在「系统设置 → 通用 → 登录项与扩展」中允许 LaunchGrid"
-        case .unavailable(let reason):
-            launchAtLoginEnabled = false
-            launchAtLoginHint = reason
         }
     }
 }

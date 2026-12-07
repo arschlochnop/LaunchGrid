@@ -129,6 +129,10 @@ final class LauncherViewModel {
         Set(settings.hiddenAppKeys)
     }
 
+    var dataDirectoryURL: URL {
+        store.baseDirectory
+    }
+
     private var canonicalItemsPerPage: Int {
         GridDimensions.calculate(
             screenWidth: Double(canonicalScreenSize.width),
@@ -308,6 +312,27 @@ final class LauncherViewModel {
         )
         currentPage = 0
         applyCanonicalUpdate(fresh, persist: true)
+    }
+
+    /// Reloads settings and layout from disk (e.g. immediately after importing a backup JSON).
+    func reloadFromStore() {
+        closeFolder()
+        let loadedSettings = store.loadSettings()
+        self.settings = loadedSettings
+        if let onHotKeyConfigChanged {
+            hotKeyStatus = onHotKeyConfigChanged(loadedSettings.hotKey)
+        }
+        recalculateDimensions()
+
+        let loadedCanonical = store.loadLayout() ?? GridLayout()
+        hasLoadedPersistedLayout = true
+        let reconciled = LayoutEngine.reconcile(
+            layout: loadedCanonical,
+            installedApps: allApps,
+            hiddenKeys: [],
+            itemsPerPage: canonicalItemsPerPage
+        )
+        applyCanonicalUpdate(reconciled, persist: true)
     }
 
     // MARK: - Drag & Drop and Folder Operations
