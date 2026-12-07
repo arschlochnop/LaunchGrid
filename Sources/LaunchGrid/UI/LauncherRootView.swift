@@ -47,6 +47,8 @@ struct LauncherRootView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
+            let isTrashConfirmationShown = viewModel.trashConfirmation != nil
+            let isModalOverlayShown = viewModel.openFolder != nil || isTrashConfirmationShown
 
             ZStack {
                 // Soft dark vignette layer over NSVisualEffectView for crisp label contrast + blank-space dismissal
@@ -85,9 +87,10 @@ struct LauncherRootView: View {
                         .padding(.top, 16)
                         .padding(.bottom, max(28, size.height * 0.036))
                 }
-                .blur(radius: viewModel.openFolder != nil ? 4 : 0)
-                .scaleEffect(viewModel.openFolder != nil ? 0.985 : 1.0)
+                .blur(radius: isModalOverlayShown ? 4 : 0)
+                .scaleEffect(isModalOverlayShown ? 0.985 : 1.0)
                 .animation(.easeOut(duration: 0.18), value: viewModel.openFolderID)
+                .animation(.easeOut(duration: 0.18), value: isTrashConfirmationShown)
 
                 // Cross-page drag edge indicators
                 if draggingItem != nil {
@@ -115,12 +118,25 @@ struct LauncherRootView: View {
                     )
                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
                 }
+
+                // "Move to Trash" confirmation: drawn inside the launcher so it is always above
+                // the grid and the folder overlay, with no separate window to fall behind the panel.
+                if let confirmation = viewModel.trashConfirmation {
+                    TrashConfirmationOverlayView(
+                        viewModel: viewModel,
+                        confirmation: confirmation,
+                        canvasSize: size
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                    .zIndex(10)
+                }
             }
             .coordinateSpace(name: "launchgrid.canvas")
             .onPreferenceChange(GridItemFramesKey.self) { frames in
                 itemFrames = frames
             }
             .animation(.easeOut(duration: 0.18), value: viewModel.openFolderID)
+            .animation(.easeOut(duration: 0.18), value: isTrashConfirmationShown)
         }
     }
 

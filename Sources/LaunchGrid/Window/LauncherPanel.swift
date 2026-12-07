@@ -21,7 +21,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var launchedAppDuringSession = false
     private var isAnimatingOut = false
     private var isShowingPanel = false
-    private var isPresentingModalAlert = false
     private var lastShowTimestamp: CFAbsoluteTime = 0
 
     private var keyMonitor: Any?
@@ -277,54 +276,12 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        // Keep panel visible while a Trash confirmation alert is active or right as it opens
-        guard !isPresentingModalAlert else { return }
+        // Stay on screen while the in-launcher Trash confirmation is waiting for an answer,
+        // is deleting, or is showing an error.
+        guard viewModel.trashConfirmation == nil else { return }
         guard CFAbsoluteTimeGetCurrent() - lastShowTimestamp > 0.15 else { return }
         if isVisible {
             hide(restorePreviousApp: false)
-        }
-    }
-
-    func confirmAndMoveToTrash(_ app: AppItem) {
-        guard AppActionPolicy.canMoveToTrash(url: app.url) else { return }
-
-        isPresentingModalAlert = true
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "确定要将「\(app.displayName)」移到废纸篓吗？"
-        alert.informativeText = "路径：\(app.url.path)\n\n移到废纸篓后，可随时在访达的废纸篓中放回原处。"
-        let trashButton = alert.addButton(withTitle: "移到废纸篓")
-        trashButton.hasDestructiveAction = true
-        alert.addButton(withTitle: "取消")
-        alert.window.level = NSWindow.Level(rawValue: panel.level.rawValue + 1)
-
-        let response = alert.runModal()
-        guard response == .alertFirstButtonReturn else {
-            isPresentingModalAlert = false
-            panel.makeKeyAndOrderFront(nil)
-            return
-        }
-
-        NSWorkspace.shared.recycle([app.url]) { [weak self] _, error in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if let error {
-                    let errAlert = NSAlert()
-                    errAlert.alertStyle = .critical
-                    errAlert.messageText = "无法将「\(app.displayName)」移到废纸篓"
-                    errAlert.informativeText = error.localizedDescription
-                    errAlert.addButton(withTitle: "好")
-                    errAlert.window.level = NSWindow.Level(rawValue: self.panel.level.rawValue + 1)
-                    errAlert.runModal()
-                } else {
-                    await self.viewModel.didTrashApp(app)
-                }
-                self.isPresentingModalAlert = false
-                if self.isShowingPanel {
-                    NSApp.activate(ignoringOtherApps: true)
-                    self.panel.makeKeyAndOrderFront(nil)
-                }
-            }
         }
     }
 
@@ -383,6 +340,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             guard let self, self.isVisible, event.window === self.panel else {
                 return event
             }
+            // The Trash confirmation is modal: no paging or scrolling underneath it.
+            if self.viewModel.trashConfirmation != nil {
+                return nil
+            }
             // Allow native scrolling inside open folder overlay or search results
             if self.viewModel.openFolderID != nil || self.viewModel.isSearching {
                 return event
@@ -394,6 +355,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         swipeMonitor = NSEvent.addLocalMonitorForEvents(matching: .swipe) { [weak self] event in
             guard let self, self.isVisible, event.window === self.panel else {
                 return event
+            }
+            if self.viewModel.trashConfirmation != nil {
+                return nil
             }
             guard self.viewModel.openFolderID == nil, !self.viewModel.isSearching else {
                 return event
@@ -433,6 +397,30 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
+        // The Trash confirmation overlay is modal and takes every key first, so nothing reaches
+        // search, selection, paging, launching or the settings shortcut while it is showing.
+        if let confirmation = viewModel.trashConfirmation {
+            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let input = TrashConfirmationKeyInput(
+                keyCode: event.keyCode,
+                command: modifiers.contains(.command),
+                option: modifiers.contains(.option),
+                control: modifiers.contains(.control),
+                shift: modifiers.contains(.shift)
+            )
+            switch TrashConfirmationKeyPolicy.action(for: input, phase: confirmation.phase) {
+            case .cancel:
+                viewModel.cancelTrashConfirmation()
+            case .confirm:
+                viewModel.confirmMoveToTrash()
+            case .dismissError:
+                viewModel.dismissTrashError()
+            case .swallow:
+                break
+            }
+            return nil
+        }
+
         // Never intercept while Chinese/Japanese/Korean IME is composing text, or while renaming a folder!
         if hasActiveIMEComposition() || viewModel.isEditingFolderName {
             return event

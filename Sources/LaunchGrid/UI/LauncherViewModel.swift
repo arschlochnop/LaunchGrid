@@ -3,6 +3,13 @@ import Foundation
 import LaunchGridCore
 import Observation
 
+/// State of the in-launcher "move to Trash" confirmation overlay.
+struct TrashConfirmationState: Equatable {
+    let app: AppItem
+    var phase: TrashConfirmationPhase
+    var errorMessage: String?
+}
+
 @MainActor
 @Observable
 final class LauncherViewModel {
@@ -38,6 +45,9 @@ final class LauncherViewModel {
     var folderSelectedIndex: Int? = nil
     /// Tracks whether a folder name field is currently being edited (prevents global Return/Esc interception).
     var isEditingFolderName: Bool = false
+    /// App awaiting "move to Trash" confirmation. While non-nil the overlay is modal: the window
+    /// controller swallows every key, scroll and swipe, and the launcher does not auto-hide.
+    private(set) var trashConfirmation: TrashConfirmationState?
 
     let iconCache: IconCache
     private let store: LayoutStore
@@ -55,7 +65,6 @@ final class LauncherViewModel {
     var onAppLaunched: (() -> Void)?
     var onRequestOpenSettings: (() -> Void)?
     var onHotKeyConfigChanged: ((HotKeyConfig) -> HotKeyStatus)?
-    var onRequestMoveToTrash: ((AppItem) -> Void)?
 
     init(
         store: LayoutStore = LayoutStore(),
@@ -221,6 +230,11 @@ final class LauncherViewModel {
         openFolderID = nil
         folderSelectedIndex = nil
         isEditingFolderName = false
+        // Drop an unanswered confirmation, but keep an in-flight move or an unread error so the
+        // outcome is never lost by hiding and reopening the launcher.
+        if trashConfirmation?.phase == .confirming {
+            trashConfirmation = nil
+        }
         if currentPage >= pageCount {
             currentPage = max(0, pageCount - 1)
         }
@@ -418,9 +432,59 @@ final class LauncherViewModel {
         onAppLaunched?()
     }
 
+    /// Opens the in-launcher confirmation overlay. System apps are protected and never get one.
     func requestMoveToTrash(_ app: AppItem) {
         guard AppActionPolicy.canMoveToTrash(url: app.url) else { return }
-        onRequestMoveToTrash?(app)
+        guard trashConfirmation == nil else { return }
+        trashConfirmation = TrashConfirmationState(app: app, phase: .confirming, errorMessage: nil)
+    }
+
+    /// Closes the overlay without deleting. Ignored once the move is in flight.
+    func cancelTrashConfirmation() {
+        guard trashConfirmation?.phase == .confirming else { return }
+        trashConfirmation = nil
+    }
+
+    /// Moves the pending app to the Trash. Only valid while waiting for confirmation, so a
+    /// repeated click or key press cannot start a second move.
+    func confirmMoveToTrash() {
+        guard var confirmation = trashConfirmation, confirmation.phase == .confirming else { return }
+        let app = confirmation.app
+        guard AppActionPolicy.canMoveToTrash(url: app.url) else {
+            trashConfirmation = nil
+            return
+        }
+
+        confirmation.phase = .trashing
+        trashConfirmation = confirmation
+
+        NSWorkspace.shared.recycle([app.url]) { [weak self] _, error in
+            let failureMessage = error?.localizedDescription
+            Task { @MainActor [weak self] in
+                await self?.finishMoveToTrash(app: app, failureMessage: failureMessage)
+            }
+        }
+    }
+
+    /// Closes the error message shown after a failed move.
+    func dismissTrashError() {
+        guard trashConfirmation?.phase == .failed else { return }
+        trashConfirmation = nil
+    }
+
+    private func finishMoveToTrash(app: AppItem, failureMessage: String?) async {
+        if let failureMessage {
+            trashConfirmation = TrashConfirmationState(
+                app: app,
+                phase: .failed,
+                errorMessage: failureMessage
+            )
+            return
+        }
+        if trashConfirmation?.app.id == app.id {
+            trashConfirmation = nil
+        }
+        await didTrashApp(app)
     }
 
     func didTrashApp(_ app: AppItem) async {
