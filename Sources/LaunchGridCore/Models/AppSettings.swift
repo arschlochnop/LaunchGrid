@@ -109,6 +109,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// When enabled, newly installed apps are placed into an existing unlocked auto-generated folder
     /// matching their category instead of the last page. Defaults to false.
     public var autoGroupNewApps: Bool
+    /// Optional screen hot corner trigger (disabled by default; zero permissions, zero idle timers).
+    public var hotCorner: HotCorner
 
     public static let `default` = AppSettings(
         hotKey: .defaultHotKey,
@@ -116,7 +118,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         gridMode: .auto,
         hiddenAppKeys: [],
         categoryOverrides: [:],
-        autoGroupNewApps: false
+        autoGroupNewApps: false,
+        hotCorner: .disabled
     )
 
     public init(
@@ -125,7 +128,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         gridMode: GridDimensionsMode = .auto,
         hiddenAppKeys: [String] = [],
         categoryOverrides: [String: String] = [:],
-        autoGroupNewApps: Bool = false
+        autoGroupNewApps: Bool = false,
+        hotCorner: HotCorner = .disabled
     ) {
         self.hotKey = hotKey
         self.iconSize = iconSize
@@ -133,6 +137,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.hiddenAppKeys = hiddenAppKeys
         self.categoryOverrides = categoryOverrides
         self.autoGroupNewApps = autoGroupNewApps
+        self.hotCorner = hotCorner
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -142,6 +147,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case hiddenAppKeys
         case categoryOverrides
         case autoGroupNewApps
+        case hotCorner
     }
 
     public init(from decoder: Decoder) throws {
@@ -152,6 +158,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.hiddenAppKeys = try container.decodeIfPresent([String].self, forKey: .hiddenAppKeys) ?? []
         self.categoryOverrides = try container.decodeIfPresent([String: String].self, forKey: .categoryOverrides) ?? [:]
         self.autoGroupNewApps = try container.decodeIfPresent(Bool.self, forKey: .autoGroupNewApps) ?? false
+        self.hotCorner = try container.decodeIfPresent(HotCorner.self, forKey: .hotCorner) ?? .disabled
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -165,6 +172,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         }
         if autoGroupNewApps {
             try container.encode(autoGroupNewApps, forKey: .autoGroupNewApps)
+        }
+        if hotCorner != .disabled {
+            try container.encode(hotCorner, forKey: .hotCorner)
         }
     }
 }

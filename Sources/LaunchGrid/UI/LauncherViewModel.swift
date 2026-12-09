@@ -85,6 +85,7 @@ final class LauncherViewModel {
     var onRequestOpenSettings: (() -> Void)?
     var onRequestOpenSmartOrganize: (() -> Void)?
     var onHotKeyConfigChanged: ((HotKeyConfig) -> HotKeyStatus)?
+    var onHotCornerChanged: ((HotCorner) -> Void)?
     var onRestorePanelFocus: (() -> Void)?
 
     init(
@@ -327,6 +328,13 @@ final class LauncherViewModel {
         }
     }
 
+    func updateHotCorner(_ corner: HotCorner) {
+        guard settings.hotCorner != corner else { return }
+        settings.hotCorner = corner
+        try? store.saveSettings(settings)
+        onHotCornerChanged?(corner)
+    }
+
     func updateIconSize(_ iconSize: Double) {
         let clamped = min(max(iconSize, 56), 120)
         guard abs(settings.iconSize - clamped) > 0.1 else { return }
@@ -470,6 +478,7 @@ final class LauncherViewModel {
         if let onHotKeyConfigChanged {
             hotKeyStatus = onHotKeyConfigChanged(loadedSettings.hotKey)
         }
+        onHotCornerChanged?(loadedSettings.hotCorner)
         recalculateDimensions()
 
         let loadedCanonical = store.loadLayout() ?? GridLayout()

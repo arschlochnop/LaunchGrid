@@ -197,7 +197,7 @@ private struct SettingsView: View {
 
     private var generalTab: some View {
         Form {
-            Section("唤起快捷键") {
+            Section("唤起方式") {
                 HStack {
                     Text("全局快捷键")
                     Spacer()
@@ -215,6 +215,22 @@ private struct SettingsView: View {
                 }
 
                 hotKeyStatusRow
+
+                Picker(
+                    "屏幕触发角",
+                    selection: Binding(
+                        get: { viewModel.settings.hotCorner },
+                        set: { viewModel.updateHotCorner($0) }
+                    )
+                ) {
+                    ForEach(HotCorner.allCases) { corner in
+                        Text(corner.displayName).tag(corner)
+                    }
+                }
+
+                Text("鼠标移至所选屏幕角落并停留约 0.3 秒即可唤起，无需系统权限、空闲零唤醒。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("系统集成") {

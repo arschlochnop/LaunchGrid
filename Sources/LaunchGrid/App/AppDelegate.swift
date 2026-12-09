@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var smartOrganizeWindowController: SmartOrganizeWindowController!
     private var aboutWindowController: AboutWindowController!
     private var hotKeyManager: GlobalHotKeyManager!
+    private var hotCornerController: HotCornerController!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -93,6 +94,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.hotKeyManager = hotKeyManager
 
+        let hotCornerController = HotCornerController(
+            isLauncherVisible: { [weak self] in
+                self?.launcherWindowController.isVisible ?? false
+            },
+            onTrigger: { [weak self] in
+                self?.launcherWindowController.show()
+            }
+        )
+        self.hotCornerController = hotCornerController
+
         viewModel.onRequestClose = { [weak self] in
             self?.launcherWindowController.hide(restorePreviousApp: true)
         }
@@ -110,12 +121,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.onHotKeyConfigChanged = { [weak self] newConfig in
             self?.hotKeyManager.register(newConfig) ?? .unregistered
         }
+        viewModel.onHotCornerChanged = { [weak self] newCorner in
+            self?.hotCornerController.update(corner: newCorner)
+        }
         viewModel.onRestorePanelFocus = { [weak self] in
             self?.launcherWindowController.restoreKeyFocusAfterOverlay()
         }
 
         let initialStatus = hotKeyManager.register(viewModel.settings.hotKey)
         viewModel.updateHotKeyStatus(initialStatus)
+        hotCornerController.update(corner: viewModel.settings.hotCorner)
 
         let launchedAsLoginItem = LaunchAtLoginController.isLaunchedAsLoginItem()
 
