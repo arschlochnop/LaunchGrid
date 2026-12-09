@@ -115,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let snapshotPath = extractArgumentValue("--snapshot")
         let initialPage = extractArgumentValue("--page").flatMap(Int.init)
         let openFirstFolder = args.contains("--open-first-folder")
+        let initialCategoryArg = extractArgumentValue("--category")
         let demoHideAppKey = extractArgumentValue("--demo-hide-app")
         let shouldStartScheduledUpdates = snapshotPath == nil && !allowMultiple
         #else
@@ -167,6 +168,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 #if DEBUG
                 if let initialPage {
                     viewModel.goToPage(initialPage)
+                }
+                if let initialCategoryArg, let category = AppCategory(rawValue: initialCategoryArg) {
+                    viewModel.selectCategoryFilter(.category(category))
                 }
                 if let initialQuery, !initialQuery.isEmpty {
                     viewModel.searchQuery = initialQuery

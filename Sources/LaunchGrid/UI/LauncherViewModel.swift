@@ -41,6 +41,10 @@ final class LauncherViewModel {
     }
 
     var currentPage: Int = 0
+    /// Active category filter pill below the search bar (never mutates `layout.json`).
+    private(set) var selectedCategoryFilter: LauncherCategoryFilter = .all
+    /// Precomputed list of non-empty category filters updated on scan or hidden-app changes.
+    private(set) var availableCategoryFilters: [LauncherCategoryFilter] = [.all]
     /// Live horizontal offset during trackpad/wheel swipe gesture (in points).
     var pageSwipeOffset: CGFloat = 0
     /// Keyboard-selected index on the current page (or within search results when searching).
@@ -122,11 +126,31 @@ final class LauncherViewModel {
         !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    var searchResults: [AppItem] {
-        guard isSearching else { return [] }
+    var isFilteringByCategory: Bool {
+        selectedCategoryFilter != .all
+    }
+
+    /// True whenever the launcher should render the flat grid (either searching or viewing a category tab).
+    var isShowingFlatGrid: Bool {
+        isSearching || isFilteringByCategory
+    }
+
+    var visibleApps: [AppItem] {
         let hidden = hiddenAppKeysSet
-        let visibleApps = allApps.filter { !hidden.contains($0.id) }
-        return AppSearchEngine.search(query: searchQuery, in: visibleApps)
+        return allApps.filter { !hidden.contains($0.id) }
+    }
+
+    var flatGridApps: [AppItem] {
+        guard isShowingFlatGrid else { return [] }
+        return CategoryFilterEngine.filteredApps(
+            from: visibleApps,
+            filter: selectedCategoryFilter,
+            query: searchQuery
+        )
+    }
+
+    var searchResults: [AppItem] {
+        flatGridApps
     }
 
     var pageCount: Int {
@@ -247,6 +271,7 @@ final class LauncherViewModel {
 
     func prepareForShow(screenSize: CGSize) {
         updateScreenSize(screenSize)
+        selectedCategoryFilter = .all
         searchQuery = ""
         pageSwipeOffset = 0
         selectedIndex = nil
@@ -590,8 +615,8 @@ final class LauncherViewModel {
             return
         }
 
-        if isSearching {
-            let results = searchResults
+        if isShowingFlatGrid {
+            let results = flatGridApps
             guard !results.isEmpty else { return }
             let idx = min(max(0, selectedIndex ?? 0), results.count - 1)
             launchApp(results[idx])
@@ -611,6 +636,32 @@ final class LauncherViewModel {
         }
     }
 
+    // MARK: - Category Filtering (Read-Only View)
+
+    func selectCategoryFilter(_ filter: LauncherCategoryFilter) {
+        let resolved: LauncherCategoryFilter = availableCategoryFilters.contains(filter) ? filter : .all
+        guard selectedCategoryFilter != resolved else { return }
+        if openFolderID != nil {
+            closeFolder()
+        }
+        selectedCategoryFilter = resolved
+        pageSwipeOffset = 0
+        if isSearching {
+            selectedIndex = flatGridApps.isEmpty ? nil : 0
+        } else {
+            selectedIndex = nil
+        }
+    }
+
+    func cycleCategoryFilter(backwards: Bool) {
+        let next = CategoryFilterEngine.nextFilter(
+            from: selectedCategoryFilter,
+            in: availableCategoryFilters,
+            backwards: backwards
+        )
+        selectCategoryFilter(next)
+    }
+
     // MARK: - Paging & Keyboard Navigation
 
     func goToPage(_ target: Int) {
@@ -623,12 +674,12 @@ final class LauncherViewModel {
     }
 
     func nextPage() {
-        guard !isSearching, openFolderID == nil, currentPage < pageCount - 1 else { return }
+        guard !isShowingFlatGrid, openFolderID == nil, currentPage < pageCount - 1 else { return }
         goToPage(currentPage + 1)
     }
 
     func previousPage() {
-        guard !isSearching, openFolderID == nil, currentPage > 0 else { return }
+        guard !isShowingFlatGrid, openFolderID == nil, currentPage > 0 else { return }
         goToPage(currentPage - 1)
     }
 
@@ -637,8 +688,8 @@ final class LauncherViewModel {
             moveSelectionInOpenFolder(direction)
             return
         }
-        if isSearching {
-            moveSelectionInSearch(direction)
+        if isShowingFlatGrid {
+            moveSelectionInFlatGrid(direction)
         } else {
             moveSelectionInGrid(direction)
         }
@@ -673,6 +724,13 @@ final class LauncherViewModel {
             itemsPerPage: dimensions.itemsPerPage
         )
         self.layout = projected
+        self.availableCategoryFilters = CategoryFilterEngine.availableFilters(
+            for: visibleApps,
+            includeFrequent: false
+        )
+        if !availableCategoryFilters.contains(selectedCategoryFilter) {
+            selectedCategoryFilter = .all
+        }
         if currentPage >= max(1, projected.pages.count) {
             currentPage = max(0, projected.pages.count - 1)
         }
@@ -689,7 +747,7 @@ final class LauncherViewModel {
 
     private func updateSearchSelection() {
         if isSearching {
-            selectedIndex = searchResults.isEmpty ? nil : 0
+            selectedIndex = flatGridApps.isEmpty ? nil : 0
         } else {
             selectedIndex = nil
         }
@@ -721,14 +779,17 @@ final class LauncherViewModel {
         folderSelectedIndex = next
     }
 
-    private func moveSelectionInSearch(_ direction: ArrowDirection) {
-        let count = searchResults.count
+    private func moveSelectionInFlatGrid(_ direction: ArrowDirection) {
+        let count = flatGridApps.count
         guard count > 0 else {
             selectedIndex = nil
             return
         }
         let cols = dimensions.columns
-        let current = selectedIndex ?? 0
+        guard let current = selectedIndex else {
+            selectedIndex = (direction == .up || direction == .left) ? (count - 1) : 0
+            return
+        }
         let next: Int
         switch direction {
         case .left:

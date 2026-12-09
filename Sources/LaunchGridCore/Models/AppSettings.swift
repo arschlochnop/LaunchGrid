@@ -199,21 +199,36 @@ public struct GridDimensions: Equatable, Sendable {
             }
 
             let rows: Int
-            if screenHeight >= 1250 {
+            if screenHeight >= 1300 {
                 rows = 6
-            } else if screenHeight >= 850 {
+            } else if screenHeight >= 940 {
                 rows = 5
             } else {
                 rows = 4
             }
 
             let adaptiveIconSize: Double
-            if screenWidth < 1280 || screenHeight < 800 {
+            if screenWidth < 1280 || screenHeight < 820 {
                 adaptiveIconSize = min(settings.iconSize, 72)
             } else {
                 adaptiveIconSize = settings.iconSize
             }
             return GridDimensions(rows: rows, columns: columns, iconSize: adaptiveIconSize)
         }
+    }
+
+    /// Computes comfortable vertical spacing between grid rows while accounting for top search bar,
+    /// category pill bar, and bottom page indicator chrome so icons never crowd the vertical edges.
+    public static func recommendedRowSpacing(
+        canvasHeight: Double,
+        rows: Int,
+        iconSize: Double,
+        hasCategoryBar: Bool = true
+    ) -> Double {
+        let chromeHeight = hasCategoryBar ? 276.0 : 240.0
+        let tileHeight = iconSize + 46.0
+        let gapCount = Double(max(1, rows - 1))
+        let raw = (canvasHeight - chromeHeight - Double(rows) * tileHeight) / gapCount
+        return max(16.0, min(38.0, raw))
     }
 }

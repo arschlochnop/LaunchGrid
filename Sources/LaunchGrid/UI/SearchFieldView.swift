@@ -34,6 +34,15 @@ struct LauncherSearchField: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSTextField, context: Context) {
         onRegisterField?(nsView)
+        if nsView.placeholderAttributedString?.string != placeholder {
+            nsView.placeholderAttributedString = NSAttributedString(
+                string: placeholder,
+                attributes: [
+                    .foregroundColor: NSColor.white.withAlphaComponent(0.50),
+                    .font: NSFont.systemFont(ofSize: 16, weight: .regular)
+                ]
+            )
+        }
         if nsView.stringValue != text {
             // Avoid overwriting while IME has active composition
             if let editor = nsView.currentEditor() as? NSTextView, editor.hasMarkedText() {

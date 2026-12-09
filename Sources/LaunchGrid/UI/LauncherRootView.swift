@@ -74,18 +74,21 @@ struct LauncherRootView: View {
 
                 VStack(spacing: 0) {
                     topBar
-                        .padding(.top, max(36, size.height * 0.048))
-                        .padding(.bottom, max(20, size.height * 0.028))
+                        .padding(.top, max(30, size.height * 0.038))
+                        .padding(.bottom, 12)
 
-                    if viewModel.isSearching {
-                        searchResultsView(availableSize: size)
+                    categoryFilterBar(availableWidth: size.width)
+                        .padding(.bottom, max(12, size.height * 0.018))
+
+                    if viewModel.isShowingFlatGrid {
+                        flatGridView(availableSize: size)
                     } else {
                         pagedGridView(availableSize: size)
                     }
 
                     bottomBar
-                        .padding(.top, 16)
-                        .padding(.bottom, max(28, size.height * 0.036))
+                        .padding(.top, 12)
+                        .padding(.bottom, max(24, size.height * 0.030))
                 }
                 .blur(radius: isModalOverlayShown ? 4 : 0)
                 .scaleEffect(isModalOverlayShown ? 0.985 : 1.0)
@@ -163,7 +166,7 @@ struct LauncherRootView: View {
 
                 LauncherSearchField(
                     text: $viewModel.searchQuery,
-                    placeholder: "搜索应用（支持中文、拼音、首字母）",
+                    placeholder: searchPlaceholder,
                     onRegisterField: onRegisterSearchField
                 )
                 .frame(height: 22)
@@ -214,6 +217,72 @@ struct LauncherRootView: View {
                 .padding(.trailing, 32)
             }
         }
+    }
+
+    private var searchPlaceholder: String {
+        switch viewModel.selectedCategoryFilter {
+        case .all:
+            return "搜索应用（支持中文、拼音、首字母）"
+        case .frequent, .category:
+            return "在「\(viewModel.selectedCategoryFilter.displayName)」中搜索…"
+        }
+    }
+
+    // MARK: - Category Filter Bar
+
+    private func categoryFilterBar(availableWidth: CGFloat) -> some View {
+        let filters = viewModel.availableCategoryFilters
+        let horizontalInset = max(40, availableWidth * 0.05)
+
+        return ScrollViewReader { scrollProxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(filters) { filter in
+                        categoryPillButton(
+                            filter: filter,
+                            isActive: viewModel.selectedCategoryFilter == filter
+                        )
+                        .id(filter.id)
+                    }
+                }
+                .padding(.horizontal, horizontalInset)
+                .frame(minWidth: availableWidth)
+            }
+            .frame(height: 32)
+            .onChange(of: viewModel.selectedCategoryFilter) { _, newFilter in
+                withAnimation(.easeOut(duration: 0.16)) {
+                    scrollProxy.scrollTo(newFilter.id, anchor: .center)
+                }
+            }
+        }
+    }
+
+    private func categoryPillButton(filter: LauncherCategoryFilter, isActive: Bool) -> some View {
+        let textColor: Color = isActive ? .white : .white.opacity(0.76)
+        let fillColor: Color = isActive ? .white.opacity(0.24) : .white.opacity(0.08)
+        let strokeColor: Color = isActive ? .white.opacity(0.50) : .white.opacity(0.14)
+        let weight: Font.Weight = isActive ? .semibold : .medium
+
+        return Button {
+            withAnimation(.easeOut(duration: 0.16)) {
+                viewModel.selectCategoryFilter(filter)
+            }
+        } label: {
+            Text(filter.displayName)
+                .font(.system(size: 12.5, weight: weight))
+                .foregroundStyle(textColor)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(fillColor)
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(strokeColor, lineWidth: 1)
+                        )
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Paged Grid
@@ -298,12 +367,12 @@ struct LauncherRootView: View {
             repeating: SwiftUI.GridItem(.flexible(minimum: 90), spacing: 18, alignment: .top),
             count: viewModel.dimensions.columns
         )
-        let rowSpacing = max(
-            20,
-            min(
-                42,
-                (canvasSize.height - 240 - CGFloat(viewModel.dimensions.rows) * (viewModel.dimensions.iconSize + 44))
-                    / CGFloat(max(1, viewModel.dimensions.rows - 1))
+        let rowSpacing = CGFloat(
+            GridDimensions.recommendedRowSpacing(
+                canvasHeight: Double(canvasSize.height),
+                rows: viewModel.dimensions.rows,
+                iconSize: viewModel.dimensions.iconSize,
+                hasCategoryBar: true
             )
         )
 
@@ -397,7 +466,7 @@ struct LauncherRootView: View {
         .gesture(
             DragGesture(minimumDistance: 8, coordinateSpace: .named("launchgrid.canvas"))
                 .onChanged { value in
-                    guard !viewModel.isSearching, viewModel.openFolderID == nil else { return }
+                    guard !viewModel.isShowingFlatGrid, viewModel.openFolderID == nil else { return }
                     if draggingItem == nil {
                         draggingItem = item
                         dragOriginPage = viewModel.currentPage
@@ -427,7 +496,7 @@ struct LauncherRootView: View {
     private func mousePageSwipeGesture(pageWidth: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .named("launchgrid.canvas"))
             .onChanged { value in
-                guard !viewModel.isSearching,
+                guard !viewModel.isShowingFlatGrid,
                       viewModel.openFolderID == nil,
                       draggingItem == nil,
                       viewModel.pageCount > 1 else { return }
@@ -676,10 +745,10 @@ struct LauncherRootView: View {
         )
     }
 
-    // MARK: - Search Results (with Auto-Scroll on Keyboard Selection)
+    // MARK: - Flat Grid (Category Filter & Search Results with Auto-Scroll)
 
-    private func searchResultsView(availableSize: CGSize) -> some View {
-        let results = viewModel.searchResults
+    private func flatGridView(availableSize: CGSize) -> some View {
+        let results = viewModel.flatGridApps
         let horizontalInset = max(64, availableSize.width * 0.085)
         let columns = Array(
             repeating: SwiftUI.GridItem(.flexible(minimum: 90), spacing: 18, alignment: .top),
@@ -689,10 +758,10 @@ struct LauncherRootView: View {
         return Group {
             if results.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
+                    Image(systemName: viewModel.isSearching ? "magnifyingglass" : "square.grid.2x2")
                         .font(.system(size: 36, weight: .light))
                         .foregroundStyle(.white.opacity(0.40))
-                    Text("没有找到匹配「\(viewModel.searchQuery)」的应用")
+                    Text(emptyFlatGridMessage)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
                 }
@@ -700,7 +769,7 @@ struct LauncherRootView: View {
             } else {
                 ScrollViewReader { scrollProxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVGrid(columns: columns, alignment: .center, spacing: 26) {
+                        LazyVGrid(columns: columns, alignment: .center, spacing: 24) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { index, app in
                                 AppTileView(
                                     app: app,
@@ -733,11 +802,21 @@ struct LauncherRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var emptyFlatGridMessage: String {
+        if viewModel.isSearching {
+            if viewModel.isFilteringByCategory {
+                return "在「\(viewModel.selectedCategoryFilter.displayName)」中没有找到匹配「\(viewModel.searchQuery)」的应用"
+            }
+            return "没有找到匹配「\(viewModel.searchQuery)」的应用"
+        }
+        return "「\(viewModel.selectedCategoryFilter.displayName)」中暂无应用"
+    }
+
     // MARK: - Bottom Page Dots
 
     private var bottomBar: some View {
         HStack(spacing: 10) {
-            if !viewModel.isSearching && viewModel.pageCount > 1 {
+            if !viewModel.isShowingFlatGrid && viewModel.pageCount > 1 {
                 ForEach(0..<viewModel.pageCount, id: \.self) { index in
                     let isActive = index == viewModel.currentPage
                     Button {

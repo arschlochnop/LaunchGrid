@@ -356,8 +356,8 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             if self.viewModel.trashConfirmation != nil {
                 return nil
             }
-            // Allow native scrolling inside open folder overlay or search results
-            if self.viewModel.openFolderID != nil || self.viewModel.isSearching {
+            // Allow native scrolling inside open folder overlay or flat grid (search / category filter)
+            if self.viewModel.openFolderID != nil || self.viewModel.isShowingFlatGrid {
                 return event
             }
             self.handleScrollWheel(event)
@@ -371,7 +371,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             if self.viewModel.trashConfirmation != nil {
                 return nil
             }
-            guard self.viewModel.openFolderID == nil, !self.viewModel.isSearching else {
+            guard self.viewModel.openFolderID == nil, !self.viewModel.isShowingFlatGrid else {
                 return event
             }
             if event.deltaX < 0 {
@@ -458,9 +458,17 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         }
 
         switch event.keyCode {
+        case 48: // Tab / Shift+Tab -> cycle category filter tabs without stealing search field focus
+            if viewModel.openFolderID == nil && (flags.isEmpty || flags == .shift) {
+                viewModel.cycleCategoryFilter(backwards: flags == .shift)
+                return nil
+            }
         case 53: // Esc
             if viewModel.openFolderID != nil {
                 viewModel.closeFolder()
+                focusSearchField()
+            } else if CategoryFilterEngine.escapeAction(for: viewModel.selectedCategoryFilter) == .resetCategoryFilterToAll {
+                viewModel.selectCategoryFilter(.all)
                 focusSearchField()
             } else {
                 hide(restorePreviousApp: true)
@@ -512,7 +520,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     private func handleScrollWheel(_ event: NSEvent) {
-        guard !viewModel.isSearching, viewModel.pageCount > 1 else { return }
+        guard !viewModel.isShowingFlatGrid, viewModel.pageCount > 1 else { return }
 
         // Fall back to legacy deltaX/deltaY if scrollingDeltaX/Y are both zero (some third-party mouse drivers)
         let dx = (event.scrollingDeltaX == 0 && event.scrollingDeltaY == 0)
