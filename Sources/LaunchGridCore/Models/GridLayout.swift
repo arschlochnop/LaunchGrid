@@ -12,6 +12,8 @@ public struct RemovedAppPlacement: Codable, Equatable, Sendable {
     public var nextItemID: String?
     public var folderID: UUID?
     public var folderName: String?
+    public var folderSourceCategory: AppCategory?
+    public var folderIsLocked: Bool?
     public var indexInFolder: Int?
     public var previousFolderAppKey: String?
     public var nextFolderAppKey: String?
@@ -26,6 +28,8 @@ public struct RemovedAppPlacement: Codable, Equatable, Sendable {
         nextItemID: String? = nil,
         folderID: UUID? = nil,
         folderName: String? = nil,
+        folderSourceCategory: AppCategory? = nil,
+        folderIsLocked: Bool? = nil,
         indexInFolder: Int? = nil,
         previousFolderAppKey: String? = nil,
         nextFolderAppKey: String? = nil
@@ -39,6 +43,8 @@ public struct RemovedAppPlacement: Codable, Equatable, Sendable {
         self.nextItemID = nextItemID
         self.folderID = folderID
         self.folderName = folderName
+        self.folderSourceCategory = folderSourceCategory
+        self.folderIsLocked = folderIsLocked
         self.indexInFolder = indexInFolder
         self.previousFolderAppKey = previousFolderAppKey
         self.nextFolderAppKey = nextFolderAppKey
@@ -101,11 +107,58 @@ public struct FolderItem: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
     public var appKeys: [String]
+    /// Present only on folders created by Smart Organize; nil for user-created manual folders.
+    public var sourceCategory: AppCategory?
+    /// True once the user renames or adds/removes members of an auto-generated folder.
+    public var isLocked: Bool
 
-    public init(id: UUID = UUID(), name: String, appKeys: [String]) {
+    /// True if automatic organization must never touch or disband this folder.
+    public var isProtectedFromAutoOrganize: Bool {
+        sourceCategory == nil || isLocked
+    }
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        appKeys: [String],
+        sourceCategory: AppCategory? = nil,
+        isLocked: Bool = false
+    ) {
         self.id = id
         self.name = name
         self.appKeys = appKeys
+        self.sourceCategory = sourceCategory
+        self.isLocked = isLocked
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case appKeys
+        case sourceCategory
+        case isLocked
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.appKeys = try container.decode([String].self, forKey: .appKeys)
+        self.sourceCategory = try container.decodeIfPresent(AppCategory.self, forKey: .sourceCategory)
+        self.isLocked = try container.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(appKeys, forKey: .appKeys)
+        if let sourceCategory {
+            try container.encode(sourceCategory, forKey: .sourceCategory)
+        }
+        if isLocked {
+            try container.encode(isLocked, forKey: .isLocked)
+        }
     }
 }
 
@@ -130,6 +183,8 @@ extension GridItem: Codable {
         case id
         case name
         case appKeys
+        case sourceCategory
+        case isLocked
     }
 
     private enum ItemType: String, Codable {
@@ -148,7 +203,17 @@ extension GridItem: Codable {
             let id = try container.decode(UUID.self, forKey: .id)
             let name = try container.decode(String.self, forKey: .name)
             let appKeys = try container.decode([String].self, forKey: .appKeys)
-            self = .folder(FolderItem(id: id, name: name, appKeys: appKeys))
+            let sourceCategory = try container.decodeIfPresent(AppCategory.self, forKey: .sourceCategory)
+            let isLocked = try container.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+            self = .folder(
+                FolderItem(
+                    id: id,
+                    name: name,
+                    appKeys: appKeys,
+                    sourceCategory: sourceCategory,
+                    isLocked: isLocked
+                )
+            )
         }
     }
 
@@ -163,6 +228,12 @@ extension GridItem: Codable {
             try container.encode(folder.id, forKey: .id)
             try container.encode(folder.name, forKey: .name)
             try container.encode(folder.appKeys, forKey: .appKeys)
+            if let sourceCategory = folder.sourceCategory {
+                try container.encode(sourceCategory, forKey: .sourceCategory)
+            }
+            if folder.isLocked {
+                try container.encode(folder.isLocked, forKey: .isLocked)
+            }
         }
     }
 }

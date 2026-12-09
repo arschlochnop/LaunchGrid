@@ -60,6 +60,8 @@ final class LauncherViewModel {
     private(set) var trashConfirmation: TrashConfirmationState?
     /// Brief toast allowing one-click undo immediately after hiding an app via right-click menu.
     private(set) var hideUndoToast: HiddenAppUndoToast?
+    /// Available layout snapshots created before Smart Organize runs (newest first, up to 5).
+    private(set) var layoutSnapshots: [LayoutSnapshot] = []
 
     let iconCache: IconCache
     private let store: LayoutStore
@@ -77,6 +79,7 @@ final class LauncherViewModel {
     var onRequestClose: (() -> Void)?
     var onAppLaunched: (() -> Void)?
     var onRequestOpenSettings: (() -> Void)?
+    var onRequestOpenSmartOrganize: (() -> Void)?
     var onHotKeyConfigChanged: ((HotKeyConfig) -> HotKeyStatus)?
     var onRestorePanelFocus: (() -> Void)?
 
@@ -103,6 +106,7 @@ final class LauncherViewModel {
             excluded.insert(myBundleID)
         }
         self.excludedBundleIdentifiers = excluded
+        self.layoutSnapshots = store.listSnapshots()
 
         setupWatcher()
     }
@@ -226,7 +230,8 @@ final class LauncherViewModel {
             layout: baseCanonical,
             installedApps: scanned,
             hiddenKeys: [],
-            itemsPerPage: canonicalItemsPerPage
+            itemsPerPage: canonicalItemsPerPage,
+            autoGroupNewApps: settings.autoGroupNewApps
         )
         applyCanonicalUpdate(reconciledCanonical, persist: true)
 
@@ -371,6 +376,60 @@ final class LauncherViewModel {
         settings.hiddenAppKeys = []
         try? store.saveSettings(settings)
         rebuildDisplayLayout()
+    }
+
+    func updateAutoGroupNewApps(_ enabled: Bool) {
+        guard settings.autoGroupNewApps != enabled else { return }
+        settings.autoGroupNewApps = enabled
+        try? store.saveSettings(settings)
+    }
+
+    func refreshLayoutSnapshots() {
+        layoutSnapshots = store.listSnapshots()
+    }
+
+    func makeSmartOrganizePlan(scope: SmartOrganizeScope) -> SmartOrganizePlan {
+        SmartOrganizeEngine.makePlan(
+            from: canonicalLayout,
+            appsByKey: appsByKey,
+            scope: scope
+        )
+    }
+
+    func applySmartOrganize(
+        plan: SmartOrganizePlan,
+        excludedGroupIDs: Set<UUID> = [],
+        excludedAppKeys: Set<String> = []
+    ) {
+        closeFolder()
+        let reason = plan.scope == .ungroupedOnly ? "智能整理前（未归类）" : "智能整理前（全量）"
+        _ = try? store.saveSnapshot(canonicalLayout, reason: reason)
+        layoutSnapshots = store.listSnapshots()
+
+        let organized = SmartOrganizeEngine.apply(
+            plan: plan,
+            to: canonicalLayout,
+            itemsPerPage: canonicalItemsPerPage,
+            excludedGroupIDs: excludedGroupIDs,
+            excludedAppKeys: excludedAppKeys
+        )
+        selectedCategoryFilter = .all
+        currentPage = 0
+        applyCanonicalUpdate(organized, persist: true)
+    }
+
+    func restoreLayoutSnapshot(_ snapshot: LayoutSnapshot) {
+        closeFolder()
+        let reconciled = LayoutEngine.reconcile(
+            layout: snapshot.layout,
+            installedApps: allApps,
+            hiddenKeys: [],
+            itemsPerPage: canonicalItemsPerPage,
+            autoGroupNewApps: false
+        )
+        selectedCategoryFilter = .all
+        currentPage = 0
+        applyCanonicalUpdate(reconciled, persist: true)
     }
 
     func resetLayout() {

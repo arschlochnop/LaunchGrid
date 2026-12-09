@@ -106,13 +106,17 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hiddenAppKeys: [String]
     /// Per-app user category overrides keyed by stable `AppItem.id`, storing `AppCategory.rawValue`.
     public var categoryOverrides: [String: String]
+    /// When enabled, newly installed apps are placed into an existing unlocked auto-generated folder
+    /// matching their category instead of the last page. Defaults to false.
+    public var autoGroupNewApps: Bool
 
     public static let `default` = AppSettings(
         hotKey: .defaultHotKey,
         iconSize: 84,
         gridMode: .auto,
         hiddenAppKeys: [],
-        categoryOverrides: [:]
+        categoryOverrides: [:],
+        autoGroupNewApps: false
     )
 
     public init(
@@ -120,13 +124,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
         iconSize: Double = 84,
         gridMode: GridDimensionsMode = .auto,
         hiddenAppKeys: [String] = [],
-        categoryOverrides: [String: String] = [:]
+        categoryOverrides: [String: String] = [:],
+        autoGroupNewApps: Bool = false
     ) {
         self.hotKey = hotKey
         self.iconSize = iconSize
         self.gridMode = gridMode
         self.hiddenAppKeys = hiddenAppKeys
         self.categoryOverrides = categoryOverrides
+        self.autoGroupNewApps = autoGroupNewApps
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -135,6 +141,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case gridMode
         case hiddenAppKeys
         case categoryOverrides
+        case autoGroupNewApps
     }
 
     public init(from decoder: Decoder) throws {
@@ -144,6 +151,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.gridMode = try container.decodeIfPresent(GridDimensionsMode.self, forKey: .gridMode) ?? .auto
         self.hiddenAppKeys = try container.decodeIfPresent([String].self, forKey: .hiddenAppKeys) ?? []
         self.categoryOverrides = try container.decodeIfPresent([String: String].self, forKey: .categoryOverrides) ?? [:]
+        self.autoGroupNewApps = try container.decodeIfPresent(Bool.self, forKey: .autoGroupNewApps) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -154,6 +162,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try container.encode(hiddenAppKeys, forKey: .hiddenAppKeys)
         if !categoryOverrides.isEmpty {
             try container.encode(categoryOverrides, forKey: .categoryOverrides)
+        }
+        if autoGroupNewApps {
+            try container.encode(autoGroupNewApps, forKey: .autoGroupNewApps)
         }
     }
 }

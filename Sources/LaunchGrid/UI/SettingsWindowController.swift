@@ -18,6 +18,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let launchAtLoginController: LaunchAtLoginController
     private let updater: GitHubUpdateChecker
     private let extraDiagnostics: () -> [DiagnosticsField]
+    private let onRequestSmartOrganize: () -> Void
     private let navigation = SettingsNavigationState()
     private var window: NSWindow?
 
@@ -25,18 +26,21 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         viewModel: LauncherViewModel,
         launchAtLoginController: LaunchAtLoginController,
         updater: GitHubUpdateChecker,
-        extraDiagnostics: @escaping () -> [DiagnosticsField]
+        extraDiagnostics: @escaping () -> [DiagnosticsField],
+        onRequestSmartOrganize: @escaping () -> Void
     ) {
         self.viewModel = viewModel
         self.launchAtLoginController = launchAtLoginController
         self.updater = updater
         self.extraDiagnostics = extraDiagnostics
+        self.onRequestSmartOrganize = onRequestSmartOrganize
         super.init()
     }
 
     func showWindow(initialTab: SettingsTab = .general) {
         navigation.selectedTab = initialTab
         launchAtLoginController.refresh()
+        viewModel.refreshLayoutSnapshots()
 
         if let existing = window {
             NSApp.activate(ignoringOtherApps: true)
@@ -49,7 +53,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             launchAtLoginController: launchAtLoginController,
             updater: updater,
             navigation: navigation,
-            extraDiagnostics: extraDiagnostics
+            extraDiagnostics: extraDiagnostics,
+            onRequestSmartOrganize: onRequestSmartOrganize
         )
         let hostingController = NSHostingController(rootView: contentView)
 
@@ -103,9 +108,12 @@ private struct SettingsView: View {
     let updater: GitHubUpdateChecker
     @Bindable var navigation: SettingsNavigationState
     let extraDiagnostics: () -> [DiagnosticsField]
+    let onRequestSmartOrganize: () -> Void
 
     @State private var isRecordingHotKey = false
     @State private var showResetConfirmation = false
+    @State private var pendingRestoreSnapshot: LayoutSnapshot?
+    @State private var restoreFeedback: String?
 
     // Grid appearance state
     @State private var useCustomGrid = false
@@ -158,6 +166,22 @@ private struct SettingsView: View {
         } message: {
             Text("将恢复默认排序并解散所有已创建的文件夹（已隐藏应用列表保持不变）。")
         }
+        .alert(
+            "还原到整理前布局？",
+            isPresented: Binding(
+                get: { pendingRestoreSnapshot != nil },
+                set: { if !$0 { pendingRestoreSnapshot = nil } }
+            ),
+            presenting: pendingRestoreSnapshot
+        ) { snapshot in
+            Button("取消", role: .cancel) {}
+            Button("确认还原") {
+                viewModel.restoreLayoutSnapshot(snapshot)
+                restoreFeedback = "已还原至 \(Self.snapshotDateFormatter.string(from: snapshot.createdAt)) 的布局快照"
+            }
+        } message: { snapshot in
+            Text("将恢复 \(Self.snapshotDateFormatter.string(from: snapshot.createdAt))（\(snapshot.reason)）的布局，并自动与当前已安装应用核对：移除已卸载应用，追加新安装应用。")
+        }
     }
 
     // MARK: - Tab 1: General
@@ -203,6 +227,52 @@ private struct SettingsView: View {
                     }
                     .disabled(viewModel.isScanning)
                 }
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("一键智能归组")
+                        Text("按分类生成文件夹（预览确认后再执行，自动保留最近 5 份快照）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("智能整理…") {
+                        onRequestSmartOrganize()
+                    }
+                    if viewModel.layoutSnapshots.isEmpty {
+                        Button("还原到整理前") {}
+                            .disabled(true)
+                    } else {
+                        Menu("还原到整理前") {
+                            ForEach(viewModel.layoutSnapshots) { snapshot in
+                                Button {
+                                    pendingRestoreSnapshot = snapshot
+                                } label: {
+                                    Text("\(Self.snapshotDateFormatter.string(from: snapshot.createdAt)) · \(snapshot.folderCount) 个文件夹 / \(snapshot.appCount) 个应用")
+                                }
+                            }
+                        }
+                        .fixedSize()
+                    }
+                }
+
+                if let restoreFeedback {
+                    Label(restoreFeedback, systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+
+                Toggle(
+                    "新安装的应用自动放入对应分类文件夹",
+                    isOn: Binding(
+                        get: { viewModel.settings.autoGroupNewApps },
+                        set: { viewModel.updateAutoGroupNewApps($0) }
+                    )
+                )
+
+                Text("仅放入未锁定的自动生成文件夹；手动建的文件夹，或重命名/增删成员后自动锁定的文件夹不受影响。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -454,6 +524,12 @@ private struct SettingsView: View {
             customColumns = cols
         }
     }
+
+    private static let snapshotDateFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.dateFormat = "MM-dd HH:mm:ss"
+        return df
+    }()
 }
 
 private struct HotKeyRecorderControl: View {

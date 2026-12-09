@@ -41,7 +41,8 @@ public enum LayoutEngine {
         hiddenKeys: Set<String> = [],
         itemsPerPage: Int,
         now: Date = Date(),
-        removalGraceInterval: TimeInterval = defaultRemovalGraceInterval
+        removalGraceInterval: TimeInterval = defaultRemovalGraceInterval,
+        autoGroupNewApps: Bool = false
     ) -> GridLayout {
         let capacity = max(1, itemsPerPage)
         let installedKeySet = Set(installedApps.map(\.id))
@@ -97,6 +98,8 @@ public enum LayoutEngine {
                                     nextItemID: nextItemID,
                                     folderID: folder.id,
                                     folderName: folder.name,
+                                    folderSourceCategory: folder.sourceCategory,
+                                    folderIsLocked: folder.isLocked,
                                     indexInFolder: appIndex,
                                     previousFolderAppKey: prevKey,
                                     nextFolderAppKey: nextKey
@@ -131,7 +134,15 @@ public enum LayoutEngine {
                     }
                     if !validKeys.isEmpty {
                         cleanedItems.append(
-                            .folder(FolderItem(id: folder.id, name: folder.name, appKeys: validKeys))
+                            .folder(
+                                FolderItem(
+                                    id: folder.id,
+                                    name: folder.name,
+                                    appKeys: validKeys,
+                                    sourceCategory: folder.sourceCategory,
+                                    isLocked: folder.isLocked
+                                )
+                            )
                         )
                     }
                 }
@@ -180,8 +191,13 @@ public enum LayoutEngine {
             cleanedPages.removeAll { $0.items.isEmpty }
         }
 
-        // 6. Append truly newly installed apps to the last page in deterministic order.
+        // 6. Place truly newly installed apps: into an unlocked auto-generated folder for their category
+        //    if `autoGroupNewApps` is enabled and one with spare capacity exists, otherwise append to last page.
         for app in trulyNewApps {
+            if autoGroupNewApps,
+               insertIntoUnlockedAutoFolder(appKey: app.id, category: app.category, in: &cleanedPages) {
+                continue
+            }
             if cleanedPages.isEmpty {
                 cleanedPages.append(GridPage(items: [.app(key: app.id)]))
             } else if cleanedPages[cleanedPages.count - 1].items.count < capacity {
@@ -227,7 +243,15 @@ public enum LayoutEngine {
                     let visibleApps = folder.appKeys.filter { !hiddenKeys.contains($0) }
                     if !visibleApps.isEmpty {
                         visibleItems.append(
-                            .folder(FolderItem(id: folder.id, name: folder.name, appKeys: visibleApps))
+                            .folder(
+                                FolderItem(
+                                    id: folder.id,
+                                    name: folder.name,
+                                    appKeys: visibleApps,
+                                    sourceCategory: folder.sourceCategory,
+                                    isLocked: folder.isLocked
+                                )
+                            )
                         )
                     }
                 }
@@ -380,6 +404,9 @@ public enum LayoutEngine {
 
         if !folder.appKeys.contains(appKey) {
             folder.appKeys.append(appKey)
+            if folder.sourceCategory != nil {
+                folder.isLocked = true
+            }
         }
         pages[folderLoc.pageIndex].items[folderLoc.itemIndex] = .folder(folder)
         pages.removeAll { $0.items.isEmpty }
@@ -407,6 +434,9 @@ public enum LayoutEngine {
         }
 
         folder.appKeys.remove(at: keyIdx)
+        if folder.sourceCategory != nil {
+            folder.isLocked = true
+        }
         if folder.appKeys.isEmpty {
             pages[folderLoc.pageIndex].items.remove(at: folderLoc.itemIndex)
         } else {
@@ -444,7 +474,12 @@ public enum LayoutEngine {
               case .folder(var folder) = pages[loc.pageIndex].items[loc.itemIndex] else {
             return layout
         }
-        folder.name = trimmed
+        if folder.name != trimmed {
+            folder.name = trimmed
+            if folder.sourceCategory != nil {
+                folder.isLocked = true
+            }
+        }
         pages[loc.pageIndex].items[loc.itemIndex] = .folder(folder)
         return GridLayout(
             schemaVersion: layout.schemaVersion,
@@ -549,13 +584,37 @@ public enum LayoutEngine {
             let recreated = FolderItem(
                 id: folderID,
                 name: placement.folderName ?? "新建文件夹",
-                appKeys: [appKey]
+                appKeys: [appKey],
+                sourceCategory: placement.folderSourceCategory,
+                isLocked: placement.folderIsLocked ?? false
             )
             insertTopLevelItem(.folder(recreated), using: placement, into: &pages)
             return
         }
 
         insertTopLevelItem(.app(key: appKey), using: placement, into: &pages)
+    }
+
+    private static func insertIntoUnlockedAutoFolder(
+        appKey: String,
+        category: AppCategory,
+        in pages: inout [GridPage]
+    ) -> Bool {
+        for pIdx in pages.indices {
+            for iIdx in pages[pIdx].items.indices {
+                if case .folder(var folder) = pages[pIdx].items[iIdx],
+                   folder.sourceCategory == category,
+                   !folder.isLocked,
+                   folder.appKeys.count < SmartOrganizeEngine.maxAppsPerFolder {
+                    if !folder.appKeys.contains(appKey) {
+                        folder.appKeys.append(appKey)
+                        pages[pIdx].items[iIdx] = .folder(folder)
+                    }
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private static func insertTopLevelItem(

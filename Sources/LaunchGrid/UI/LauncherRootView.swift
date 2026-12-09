@@ -194,8 +194,27 @@ struct LauncherRootView: View {
                     )
             )
 
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
+                Button {
+                    viewModel.onRequestOpenSmartOrganize?()
+                } label: {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.76))
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle()
+                                .fill(.white.opacity(0.10))
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(.white.opacity(0.16), lineWidth: 1)
+                                )
+                        )
+                }
+                .buttonStyle(.plain)
+                .help("智能整理")
+
                 Button {
                     viewModel.onRequestOpenSettings?()
                 } label: {

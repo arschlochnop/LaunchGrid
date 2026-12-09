@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var viewModel: LauncherViewModel!
     private var launcherWindowController: LauncherWindowController!
     private var settingsWindowController: SettingsWindowController!
+    private var smartOrganizeWindowController: SmartOrganizeWindowController!
     private var aboutWindowController: AboutWindowController!
     private var hotKeyManager: GlobalHotKeyManager!
 
@@ -49,11 +50,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.buildExtraDiagnostics() ?? []
         }
 
+        let smartOrganizeController = SmartOrganizeWindowController(viewModel: viewModel)
+        smartOrganizeController.onDidApplyAndRequestLauncher = { [weak self] in
+            self?.launcherWindowController.show()
+        }
+
         let settingsController = SettingsWindowController(
             viewModel: viewModel,
             launchAtLoginController: launchAtLoginController,
             updater: updater,
-            extraDiagnostics: extraDiagnosticsProvider
+            extraDiagnostics: extraDiagnosticsProvider,
+            onRequestSmartOrganize: { [weak smartOrganizeController] in
+                smartOrganizeController?.showWindow(reopenLauncherOnApply: false)
+            }
         )
         let aboutController = AboutWindowController(
             metadata: LaunchGridMetadata.metadata,
@@ -66,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.viewModel = viewModel
         self.launcherWindowController = launcherController
         self.settingsWindowController = settingsController
+        self.smartOrganizeWindowController = smartOrganizeController
         self.aboutWindowController = aboutController
 
         if !allowMultiple {
@@ -93,6 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.launcherWindowController.hide(restorePreviousApp: false)
             self?.settingsWindowController.showWindow()
         }
+        viewModel.onRequestOpenSmartOrganize = { [weak self] in
+            self?.launcherWindowController.hide(restorePreviousApp: false)
+            self?.smartOrganizeWindowController.showWindow(reopenLauncherOnApply: true)
+        }
         viewModel.onHotKeyConfigChanged = { [weak self] newConfig in
             self?.hotKeyManager.register(newConfig) ?? .unregistered
         }
@@ -109,6 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let startHidden = launchedAsLoginItem || args.contains("--background")
         let initialQuery = extractArgumentValue("--search")
         let openSettingsOnLaunch = args.contains("--settings")
+        let openSmartOrganizeOnLaunch = args.contains("--smart-organize")
+        let applySmartOrganizeOnLaunch = args.contains("--apply-smart-organize")
         let openAboutOnLaunch = args.contains("--about")
         let checkUpdateOnLaunch = args.contains("--check-update")
         let settingsTabArg = extractArgumentValue("--settings-tab")
@@ -139,6 +155,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if openAboutOnLaunch {
                 aboutController.showWindow()
                 return
+            }
+
+            if openSmartOrganizeOnLaunch {
+                smartOrganizeController.showWindow(reopenLauncherOnApply: false)
+                return
+            }
+
+            if applySmartOrganizeOnLaunch {
+                let plan = viewModel.makeSmartOrganizePlan(scope: .ungroupedOnly)
+                viewModel.applySmartOrganize(plan: plan)
             }
 
             if openSettingsOnLaunch {
