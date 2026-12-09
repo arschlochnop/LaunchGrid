@@ -14,7 +14,7 @@ public final class DirectoryWatcher: @unchecked Sendable {
 
     public init(
         directories: [URL] = AppScanner.defaultDirectories,
-        debounceInterval: TimeInterval = 0.35,
+        debounceInterval: TimeInterval = 0.55,
         onChange: @escaping @Sendable () -> Void
     ) {
         self.directories = directories

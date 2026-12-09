@@ -173,4 +173,55 @@ struct AppScannerTests {
             .appendingPathComponent("Applications/Custom.app")
         #expect(AppActionPolicy.canMoveToTrash(url: homeApp))
     }
+
+    @Test("扫描隐藏标记符号链接指向的非隐藏应用（如 macOS 26 Safari），同时继续忽略真正的隐藏应用与隐藏目录")
+    func scansHiddenSymlinkToVisibleAppButSkipsHiddenBundles() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("LaunchGridHiddenSymlinkTest-\(UUID().uuidString)", isDirectory: true)
+        let appsDir = root.appendingPathComponent("Applications", isDirectory: true)
+        let cryptexDir = root.appendingPathComponent("Cryptexes", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+
+        try fm.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: cryptexDir, withIntermediateDirectories: true)
+
+        // 1. 模拟 macOS 26 /Applications/Safari.app（带 UF_HIDDEN 标记的符号链接 -> 非隐藏真实 .app）
+        let realSafari = cryptexDir.appendingPathComponent("Safari.app", isDirectory: true)
+        try createMockApp(at: realSafari, bundleID: "com.apple.Safari", displayName: "Safari")
+        let safariLink = appsDir.appendingPathComponent("Safari.app")
+        try fm.createSymbolicLink(at: safariLink, withDestinationURL: realSafari)
+        let chflags = Process()
+        chflags.executableURL = URL(fileURLWithPath: "/usr/bin/chflags")
+        chflags.arguments = ["-h", "hidden", safariLink.path]
+        try chflags.run()
+        chflags.waitUntilExit()
+        #expect(chflags.terminationStatus == 0)
+        #expect((try? safariLink.resourceValues(forKeys: [.isHiddenKey]).isHidden) == true)
+        #expect((try? realSafari.resourceValues(forKeys: [.isHiddenKey]).isHidden) != true)
+
+        // 2. 真正的隐藏 .app（非符号链接）应被忽略
+        let hiddenApp = appsDir.appendingPathComponent("SecretHelper.app", isDirectory: true)
+        try createMockApp(at: hiddenApp, bundleID: "com.test.secret", displayName: "SecretHelper")
+        var hiddenAppValues = URLResourceValues()
+        hiddenAppValues.isHidden = true
+        var mutableHiddenApp = hiddenApp
+        try mutableHiddenApp.setResourceValues(hiddenAppValues)
+
+        // 3. 隐藏子目录下的应用应被忽略
+        let hiddenSubdir = appsDir.appendingPathComponent("HiddenFolder", isDirectory: true)
+        try fm.createDirectory(at: hiddenSubdir, withIntermediateDirectories: true)
+        try createMockApp(
+            at: hiddenSubdir.appendingPathComponent("InsideHidden.app", isDirectory: true),
+            bundleID: "com.test.insidehidden",
+            displayName: "InsideHidden"
+        )
+        var hiddenDirValues = URLResourceValues()
+        hiddenDirValues.isHidden = true
+        var mutableHiddenDir = hiddenSubdir
+        try mutableHiddenDir.setResourceValues(hiddenDirValues)
+
+        let scanner = AppScanner(searchDirectories: [appsDir], maxSubdirectoryDepth: 1)
+        let scannedIDs = Set(scanner.scan().map(\.id))
+        #expect(scannedIDs == ["com.apple.Safari"])
+    }
 }

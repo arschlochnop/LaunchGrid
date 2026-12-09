@@ -1,6 +1,10 @@
 import Foundation
 
 public enum LayoutEngine {
+    /// Grace window during which a temporarily missing app (e.g. during update or reinstall)
+    /// retains its previous slot and folder placement so it restores in place when it returns.
+    public static let defaultRemovalGraceInterval: TimeInterval = 300
+
     /// Builds a fresh paginated layout sorted by app order.
     public static func buildDefaultLayout(
         apps: [AppItem],
@@ -25,24 +29,86 @@ public enum LayoutEngine {
     }
 
     /// Reconciles a persisted layout against the currently installed and visible apps.
-    /// - Removes uninstalled or hidden apps.
-    /// - Dissolves empty folders.
+    /// - Removes uninstalled or hidden apps and records short-lived slot tombstones for apps missing from disk.
+    /// - Dissolves empty folders (while preserving folder metadata in tombstones for in-place restoration).
+    /// - Restores recently removed apps to their exact previous slot/folder when they reappear within `removalGraceInterval`.
     /// - Deduplicates repeated app keys.
-    /// - Appends newly installed apps to the last page (creating new pages if needed).
+    /// - Appends truly newly installed apps to the last page (creating new pages if needed).
     /// - Reflows pages that exceed `itemsPerPage`.
     public static func reconcile(
         layout: GridLayout,
         installedApps: [AppItem],
         hiddenKeys: Set<String> = [],
-        itemsPerPage: Int
+        itemsPerPage: Int,
+        now: Date = Date(),
+        removalGraceInterval: TimeInterval = defaultRemovalGraceInterval
     ) -> GridLayout {
         let capacity = max(1, itemsPerPage)
+        let installedKeySet = Set(installedApps.map(\.id))
         let visibleAppMap = Dictionary(
             uniqueKeysWithValues: installedApps
                 .filter { !hiddenKeys.contains($0.id) }
                 .map { ($0.id, $0) }
         )
 
+        // 1. Retain unexpired tombstones from prior scans.
+        var tombstonesByKey: [String: RemovedAppPlacement] = [:]
+        if removalGraceInterval > 0 {
+            for record in layout.recentlyRemoved {
+                let age = now.timeIntervalSince(record.removedAt)
+                if age >= 0 && age <= removalGraceInterval {
+                    tombstonesByKey[record.appKey] = record
+                }
+            }
+        }
+
+        // 2. Capture exact placement of any apps that just disappeared from disk (update/reinstall/uninstall).
+        if removalGraceInterval > 0 {
+            for (pageIndex, page) in layout.pages.enumerated() {
+                for (itemIndex, item) in page.items.enumerated() {
+                    let prevItemID = itemIndex > 0 ? page.items[itemIndex - 1].id : nil
+                    let nextItemID = itemIndex + 1 < page.items.count ? page.items[itemIndex + 1].id : nil
+
+                    switch item {
+                    case .app(let key):
+                        if !installedKeySet.contains(key) {
+                            tombstonesByKey[key] = RemovedAppPlacement(
+                                appKey: key,
+                                removedAt: now,
+                                pageID: page.id,
+                                pageIndex: pageIndex,
+                                itemIndex: itemIndex,
+                                previousItemID: prevItemID,
+                                nextItemID: nextItemID
+                            )
+                        }
+                    case .folder(let folder):
+                        for (appIndex, key) in folder.appKeys.enumerated() {
+                            if !installedKeySet.contains(key) {
+                                let prevKey = appIndex > 0 ? folder.appKeys[appIndex - 1] : nil
+                                let nextKey = appIndex + 1 < folder.appKeys.count ? folder.appKeys[appIndex + 1] : nil
+                                tombstonesByKey[key] = RemovedAppPlacement(
+                                    appKey: key,
+                                    removedAt: now,
+                                    pageID: page.id,
+                                    pageIndex: pageIndex,
+                                    itemIndex: itemIndex,
+                                    previousItemID: prevItemID,
+                                    nextItemID: nextItemID,
+                                    folderID: folder.id,
+                                    folderName: folder.name,
+                                    indexInFolder: appIndex,
+                                    previousFolderAppKey: prevKey,
+                                    nextFolderAppKey: nextKey
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Filter surviving visible items and dissolve empty folders.
         var seenKeys: Set<String> = []
         var cleanedPages: [GridPage] = []
 
@@ -53,12 +119,14 @@ public enum LayoutEngine {
                 case .app(let key):
                     if visibleAppMap[key] != nil, seenKeys.insert(key).inserted {
                         cleanedItems.append(.app(key: key))
+                        tombstonesByKey.removeValue(forKey: key)
                     }
                 case .folder(let folder):
                     var validKeys: [String] = []
                     for key in folder.appKeys {
                         if visibleAppMap[key] != nil, seenKeys.insert(key).inserted {
                             validKeys.append(key)
+                            tombstonesByKey.removeValue(forKey: key)
                         }
                     }
                     if !validKeys.isEmpty {
@@ -73,15 +141,47 @@ public enum LayoutEngine {
             }
         }
 
-        // Reflow pages that exceed current capacity while keeping explicit page boundaries for non-overflowing pages.
+        // 4. Reflow pages that exceed current capacity while keeping explicit page boundaries.
         cleanedPages = reflowOverflow(pages: cleanedPages, itemsPerPage: capacity)
 
-        // Append newly installed apps (not yet placed anywhere in layout) in deterministic order.
-        let newApps = installedApps.filter { app in
+        // 5. Partition unplaced visible apps into recently-removed restorations vs truly new installs.
+        let unplacedApps = installedApps.filter { app in
             !hiddenKeys.contains(app.id) && !seenKeys.contains(app.id)
         }
 
-        for app in newApps {
+        var restoring: [(app: AppItem, placement: RemovedAppPlacement)] = []
+        var trulyNewApps: [AppItem] = []
+        for app in unplacedApps {
+            if let placement = tombstonesByKey[app.id] {
+                restoring.append((app, placement))
+            } else {
+                trulyNewApps.append(app)
+            }
+        }
+
+        // Restore in original layout order so multi-app updates / dissolved folders preserve exact order.
+        restoring.sort { lhs, rhs in
+            if lhs.placement.pageIndex != rhs.placement.pageIndex {
+                return lhs.placement.pageIndex < rhs.placement.pageIndex
+            }
+            if lhs.placement.itemIndex != rhs.placement.itemIndex {
+                return lhs.placement.itemIndex < rhs.placement.itemIndex
+            }
+            return (lhs.placement.indexInFolder ?? -1) < (rhs.placement.indexInFolder ?? -1)
+        }
+
+        for entry in restoring {
+            restoreApp(entry.app.id, using: entry.placement, into: &cleanedPages)
+            tombstonesByKey.removeValue(forKey: entry.app.id)
+        }
+
+        if !restoring.isEmpty {
+            cleanedPages = reflowOverflow(pages: cleanedPages, itemsPerPage: capacity)
+            cleanedPages.removeAll { $0.items.isEmpty }
+        }
+
+        // 6. Append truly newly installed apps to the last page in deterministic order.
+        for app in trulyNewApps {
             if cleanedPages.isEmpty {
                 cleanedPages.append(GridPage(items: [.app(key: app.id)]))
             } else if cleanedPages[cleanedPages.count - 1].items.count < capacity {
@@ -91,7 +191,18 @@ public enum LayoutEngine {
             }
         }
 
-        return GridLayout(schemaVersion: GridLayout.currentSchemaVersion, pages: cleanedPages)
+        let remainingTombstones = tombstonesByKey.values.sorted {
+            if $0.removedAt != $1.removedAt {
+                return $0.removedAt < $1.removedAt
+            }
+            return $0.appKey < $1.appKey
+        }
+
+        return GridLayout(
+            schemaVersion: GridLayout.currentSchemaVersion,
+            pages: cleanedPages,
+            recentlyRemoved: remainingTombstones
+        )
     }
 
     /// Produces a read-only display projection of `canonicalLayout` for a given screen's `itemsPerPage`
@@ -156,7 +267,11 @@ public enum LayoutEngine {
 
         pages = reflowOverflow(pages: pages, itemsPerPage: max(1, itemsPerPage))
         pages.removeAll { $0.items.isEmpty }
-        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+        return GridLayout(
+            schemaVersion: layout.schemaVersion,
+            pages: pages,
+            recentlyRemoved: layout.recentlyRemoved
+        )
     }
 
     /// Moves an item within the same page or across pages, reflowing overflows and dropping empty pages.
@@ -187,7 +302,11 @@ public enum LayoutEngine {
 
         pages = reflowOverflow(pages: pages, itemsPerPage: capacity)
         pages.removeAll { $0.items.isEmpty }
-        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+        return GridLayout(
+            schemaVersion: layout.schemaVersion,
+            pages: pages,
+            recentlyRemoved: layout.recentlyRemoved
+        )
     }
 
     /// Merges `draggedAppKey` onto `targetAppKey` to create a new folder in place of `targetAppKey`.
@@ -221,7 +340,14 @@ public enum LayoutEngine {
         pages[targetLocation.pageIndex].items[targetLocation.itemIndex] = .folder(folder)
         pages.removeAll { $0.items.isEmpty }
 
-        return (GridLayout(schemaVersion: layout.schemaVersion, pages: pages), folder.id)
+        return (
+            GridLayout(
+                schemaVersion: layout.schemaVersion,
+                pages: pages,
+                recentlyRemoved: layout.recentlyRemoved
+            ),
+            folder.id
+        )
     }
 
     /// Moves a top-level app into an existing folder.
@@ -248,7 +374,11 @@ public enum LayoutEngine {
         }
         pages[folderLoc.pageIndex].items[folderLoc.itemIndex] = .folder(folder)
         pages.removeAll { $0.items.isEmpty }
-        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+        return GridLayout(
+            schemaVersion: layout.schemaVersion,
+            pages: pages,
+            recentlyRemoved: layout.recentlyRemoved
+        )
     }
 
     /// Removes an app from a folder and places it back on the grid. Dissolves the folder automatically if empty.
@@ -284,7 +414,11 @@ public enum LayoutEngine {
 
         pages = reflowOverflow(pages: pages, itemsPerPage: max(1, itemsPerPage))
         pages.removeAll { $0.items.isEmpty }
-        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+        return GridLayout(
+            schemaVersion: layout.schemaVersion,
+            pages: pages,
+            recentlyRemoved: layout.recentlyRemoved
+        )
     }
 
     /// Renames a folder if found. Empty names are ignored.
@@ -303,7 +437,11 @@ public enum LayoutEngine {
         }
         folder.name = trimmed
         pages[loc.pageIndex].items[loc.itemIndex] = .folder(folder)
-        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+        return GridLayout(
+            schemaVersion: layout.schemaVersion,
+            pages: pages,
+            recentlyRemoved: layout.recentlyRemoved
+        )
     }
 
     /// Reorders an app inside an existing folder.
@@ -324,7 +462,11 @@ public enum LayoutEngine {
         let moving = folder.appKeys.remove(at: fromIndex)
         folder.appKeys.insert(moving, at: clampedTarget)
         pages[loc.pageIndex].items[loc.itemIndex] = .folder(folder)
-        return GridLayout(schemaVersion: layout.schemaVersion, pages: pages)
+        return GridLayout(
+            schemaVersion: layout.schemaVersion,
+            pages: pages,
+            recentlyRemoved: layout.recentlyRemoved
+        )
     }
 
     /// Finds a folder by ID anywhere in the layout.
@@ -368,6 +510,78 @@ public enum LayoutEngine {
     }
 
     // MARK: - Private helpers
+
+    private static func restoreApp(
+        _ appKey: String,
+        using placement: RemovedAppPlacement,
+        into pages: inout [GridPage]
+    ) {
+        if let folderID = placement.folderID {
+            if let loc = findFolder(id: folderID, in: pages),
+               case .folder(var folder) = pages[loc.pageIndex].items[loc.itemIndex] {
+                if !folder.appKeys.contains(appKey) {
+                    let insertIndex: Int
+                    if let prevKey = placement.previousFolderAppKey,
+                       let prevIdx = folder.appKeys.firstIndex(of: prevKey) {
+                        insertIndex = prevIdx + 1
+                    } else if let nextKey = placement.nextFolderAppKey,
+                              let nextIdx = folder.appKeys.firstIndex(of: nextKey) {
+                        insertIndex = nextIdx
+                    } else {
+                        insertIndex = min(max(0, placement.indexInFolder ?? folder.appKeys.count), folder.appKeys.count)
+                    }
+                    folder.appKeys.insert(appKey, at: insertIndex)
+                    pages[loc.pageIndex].items[loc.itemIndex] = .folder(folder)
+                }
+                return
+            }
+
+            // Folder had dissolved while its members were temporarily missing; recreate it in place.
+            let recreated = FolderItem(
+                id: folderID,
+                name: placement.folderName ?? "新建文件夹",
+                appKeys: [appKey]
+            )
+            insertTopLevelItem(.folder(recreated), using: placement, into: &pages)
+            return
+        }
+
+        insertTopLevelItem(.app(key: appKey), using: placement, into: &pages)
+    }
+
+    private static func insertTopLevelItem(
+        _ item: GridItem,
+        using placement: RemovedAppPlacement,
+        into pages: inout [GridPage]
+    ) {
+        if let prevID = placement.previousItemID,
+           let prevLoc = locateItem(id: prevID, in: GridLayout(pages: pages)) {
+            pages[prevLoc.pageIndex].items.insert(item, at: prevLoc.itemIndex + 1)
+            return
+        }
+
+        if let nextID = placement.nextItemID,
+           let nextLoc = locateItem(id: nextID, in: GridLayout(pages: pages)) {
+            pages[nextLoc.pageIndex].items.insert(item, at: nextLoc.itemIndex)
+            return
+        }
+
+        if let pageIdx = pages.firstIndex(where: { $0.id == placement.pageID }) {
+            let idx = min(max(0, placement.itemIndex), pages[pageIdx].items.count)
+            pages[pageIdx].items.insert(item, at: idx)
+            return
+        }
+
+        if pages.indices.contains(placement.pageIndex) {
+            let idx = min(max(0, placement.itemIndex), pages[placement.pageIndex].items.count)
+            pages[placement.pageIndex].items.insert(item, at: idx)
+            return
+        }
+
+        // The original page had emptied and been pruned; recreate it at its original position.
+        let insertPageIdx = min(max(0, placement.pageIndex), pages.count)
+        pages.insert(GridPage(id: placement.pageID, items: [item]), at: insertPageIdx)
+    }
 
     private static func reflowOverflow(pages: [GridPage], itemsPerPage: Int) -> [GridPage] {
         let capacity = max(1, itemsPerPage)

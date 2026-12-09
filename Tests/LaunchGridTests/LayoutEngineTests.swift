@@ -309,4 +309,185 @@ struct LayoutEngineTests {
             .app(key: "com.test.app3")
         ])
     }
+
+    @Test("重装恢复：主网格应用短暂消失后回归，恢复至原页原位而非掉到末页")
+    func reinstallRestoresTopLevelAppInPlace() {
+        let apps = makeApps(6)
+        // 每页 3 个：第 0 页 [app1, app2, app3]，第 1 页 [app4, app5, app6]
+        let initial = LayoutEngine.buildDefaultLayout(apps: apps, itemsPerPage: 3)
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // 模拟 app2 更新/重装期间暂时从磁盘消失
+        let duringUpdateApps = apps.filter { $0.id != "com.test.app2" }
+        let duringUpdate = LayoutEngine.reconcile(
+            layout: initial,
+            installedApps: duringUpdateApps,
+            itemsPerPage: 3,
+            now: t0
+        )
+        #expect(duringUpdate.pages[0].items == [.app(key: "com.test.app1"), .app(key: "com.test.app3")])
+        #expect(duringUpdate.recentlyRemoved.count == 1)
+
+        // 12 秒后新包落盘，app2 重新出现：应回到第 0 页第 2 格（app1 与 app3 之间）
+        let afterUpdate = LayoutEngine.reconcile(
+            layout: duringUpdate,
+            installedApps: apps,
+            itemsPerPage: 3,
+            now: t0.addingTimeInterval(12)
+        )
+        #expect(afterUpdate.pages.count == 2)
+        #expect(afterUpdate.pages[0].items == [
+            .app(key: "com.test.app1"),
+            .app(key: "com.test.app2"),
+            .app(key: "com.test.app3")
+        ])
+        #expect(afterUpdate.pages[1].items == [
+            .app(key: "com.test.app4"),
+            .app(key: "com.test.app5"),
+            .app(key: "com.test.app6")
+        ])
+        #expect(afterUpdate.recentlyRemoved.isEmpty)
+    }
+
+    @Test("重装恢复：文件夹内成员更新后回到原文件夹原顺序")
+    func reinstallRestoresAppInsideFolder() {
+        let apps = makeApps(5)
+        let folderID = UUID()
+        let folder = FolderItem(
+            id: folderID,
+            name: "开发",
+            appKeys: ["com.test.app1", "com.test.app2", "com.test.app3"]
+        )
+        let initial = GridLayout(pages: [
+            GridPage(items: [.app(key: "com.test.app4"), .folder(folder), .app(key: "com.test.app5")])
+        ])
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // app2 更新期间暂时消失
+        let during = LayoutEngine.reconcile(
+            layout: initial,
+            installedApps: apps.filter { $0.id != "com.test.app2" },
+            itemsPerPage: 4,
+            now: t0
+        )
+        #expect(LayoutEngine.folder(withID: folderID, in: during)?.appKeys == ["com.test.app1", "com.test.app3"])
+
+        // 8 秒后 app2 回归：回到原文件夹第 1 位（app1 与 app3 之间）
+        let after = LayoutEngine.reconcile(
+            layout: during,
+            installedApps: apps,
+            itemsPerPage: 4,
+            now: t0.addingTimeInterval(8)
+        )
+        let restoredFolder = LayoutEngine.folder(withID: folderID, in: after)
+        #expect(restoredFolder?.name == "开发")
+        #expect(restoredFolder?.appKeys == ["com.test.app1", "com.test.app2", "com.test.app3"])
+        #expect(after.pages[0].items.count == 3)
+        if case .folder(let f) = after.pages[0].items[1] {
+            #expect(f.id == folderID)
+        } else {
+            Issue.record("预期文件夹仍在原第 2 格")
+        }
+    }
+
+    @Test("重装恢复：文件夹所有成员同时更新导致临时解散后，回归时原地重建文件夹与顺序")
+    func reinstallRecreatesDissolvedFolderInPlace() {
+        let apps = makeApps(4)
+        let folderID = UUID()
+        let folder = FolderItem(id: folderID, name: "AI工具", appKeys: ["com.test.app2", "com.test.app3"])
+        let initial = GridLayout(pages: [
+            GridPage(items: [.app(key: "com.test.app1"), .folder(folder), .app(key: "com.test.app4")])
+        ])
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // 两个成员同时消失，文件夹临时解散
+        let during = LayoutEngine.reconcile(
+            layout: initial,
+            installedApps: apps.filter { $0.id != "com.test.app2" && $0.id != "com.test.app3" },
+            itemsPerPage: 4,
+            now: t0
+        )
+        #expect(LayoutEngine.folder(withID: folderID, in: during) == nil)
+        #expect(during.pages[0].items == [.app(key: "com.test.app1"), .app(key: "com.test.app4")])
+
+        // 即使 app3 先回来、app2 后回来，最终文件夹 ID、名称、位置和成员顺序都完全恢复
+        let step1 = LayoutEngine.reconcile(
+            layout: during,
+            installedApps: apps.filter { $0.id != "com.test.app2" },
+            itemsPerPage: 4,
+            now: t0.addingTimeInterval(3)
+        )
+        let step2 = LayoutEngine.reconcile(
+            layout: step1,
+            installedApps: apps,
+            itemsPerPage: 4,
+            now: t0.addingTimeInterval(6)
+        )
+
+        #expect(step2.pages[0].items.count == 3)
+        #expect(step2.pages[0].items[0] == .app(key: "com.test.app1"))
+        if case .folder(let restored) = step2.pages[0].items[1] {
+            #expect(restored.id == folderID)
+            #expect(restored.name == "AI工具")
+            #expect(restored.appKeys == ["com.test.app2", "com.test.app3"])
+        } else {
+            Issue.record("预期在 app1 与 app4 之间重建原文件夹 AI工具")
+        }
+        #expect(step2.pages[0].items[2] == .app(key: "com.test.app4"))
+    }
+
+    @Test("重装恢复：超过宽限期后暂留记录自动过期清理，且兼容旧版无 recentlyRemoved 的 layout.json")
+    func tombstoneExpiryAndLegacyJSONCompatibility() throws {
+        let legacyJSON = """
+        {
+          "pages" : [
+            {
+              "id" : "BD831BE5-2321-477E-98B6-309C6F4EACF0",
+              "items" : [
+                { "key" : "com.test.app1", "type" : "app" },
+                { "key" : "com.test.app2", "type" : "app" },
+                { "key" : "com.test.app3", "type" : "app" }
+              ]
+            }
+          ],
+          "schemaVersion" : 1
+        }
+        """
+        let decodedLegacy = try JSONDecoder().decode(GridLayout.self, from: Data(legacyJSON.utf8))
+        #expect(decodedLegacy.recentlyRemoved.isEmpty)
+        #expect(decodedLegacy.pages[0].items.count == 3)
+
+        let apps = makeApps(3)
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // app1 消失
+        let removed = LayoutEngine.reconcile(
+            layout: decodedLegacy,
+            installedApps: apps.filter { $0.id != "com.test.app1" },
+            itemsPerPage: 4,
+            now: t0,
+            removalGraceInterval: 60
+        )
+        #expect(removed.recentlyRemoved.count == 1)
+
+        // 持久化往返（模拟更新中途重启 LaunchGrid）
+        let encoded = try JSONEncoder().encode(removed)
+        let reloaded = try JSONDecoder().decode(GridLayout.self, from: encoded)
+        #expect(reloaded.recentlyRemoved.count == 1)
+
+        // 超过宽限期（61 秒后）再重装，应作为新应用追加到末尾，且暂留清空
+        let expiredReinstall = LayoutEngine.reconcile(
+            layout: reloaded,
+            installedApps: apps,
+            itemsPerPage: 4,
+            now: t0.addingTimeInterval(61),
+            removalGraceInterval: 60
+        )
+        #expect(expiredReinstall.pages[0].items == [
+            .app(key: "com.test.app2"),
+            .app(key: "com.test.app3"),
+            .app(key: "com.test.app1")
+        ])
+        #expect(expiredReinstall.recentlyRemoved.isEmpty)
+    }
 }

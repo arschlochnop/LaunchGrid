@@ -158,7 +158,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             self.hostingView.layoutSubtreeIfNeeded()
             CATransaction.flush()
             let firstFrameMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
-            Self.logger.debug("Launcher show sync=\(syncMs, format: .fixed(precision: 1)) ms, firstFrame=\(firstFrameMs, format: .fixed(precision: 1)) ms (\(self.viewModel.allApps.count) apps, screen=\(Int(frame.width))x\(Int(frame.height)))")
+            Self.logger.notice("Launcher show sync=\(syncMs, format: .fixed(precision: 1)) ms, firstFrame=\(firstFrameMs, format: .fixed(precision: 1)) ms (\(self.viewModel.allApps.count) apps, screen=\(Int(frame.width))x\(Int(frame.height)))")
         }
     }
 

@@ -82,7 +82,7 @@ public struct AppScanner: Sendable {
         guard let entries = try? fm.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: resourceKeys,
-            options: [.skipsHiddenFiles]
+            options: []
         ) else {
             return
         }
@@ -94,7 +94,16 @@ public struct AppScanner: Sendable {
             let name = entry.lastPathComponent
             if name.hasPrefix(".") { continue }
 
+            let values = try? entry.resourceValues(forKeys: Set(resourceKeys))
+
             if entry.pathExtension.lowercased() == "app" {
+                if values?.isHidden == true {
+                    // Allow hidden symlinks whose resolved target is a normal non-hidden app bundle
+                    // (e.g. macOS 26 /Applications/Safari.app -> Cryptexes Safari.app).
+                    guard values?.isSymbolicLink == true else { continue }
+                    let targetValues = try? entry.resolvingSymlinksInPath().resourceValues(forKeys: [.isHiddenKey])
+                    guard targetValues?.isHidden != true else { continue }
+                }
                 if let item = loadAppItem(
                     at: entry,
                     fileManager: fm,
@@ -112,8 +121,8 @@ public struct AppScanner: Sendable {
             }
 
             guard currentDepth < maxSubdirectoryDepth else { continue }
+            guard values?.isHidden != true else { continue }
 
-            let values = try? entry.resourceValues(forKeys: Set(resourceKeys))
             let isPackage = values?.isPackage ?? false
             guard !isPackage else { continue }
 

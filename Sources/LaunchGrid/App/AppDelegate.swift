@@ -129,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let scanStart = CFAbsoluteTimeGetCurrent()
             await viewModel.initialLoadAndWarmup()
             let scanMs = (CFAbsoluteTimeGetCurrent() - scanStart) * 1000.0
-            Self.logger.info("Initial scan & icon prewarm finished in \(scanMs, format: .fixed(precision: 1)) ms (\(viewModel.allApps.count) apps)")
+            Self.logger.notice("Initial scan & icon prewarm finished in \(scanMs, format: .fixed(precision: 1)) ms (\(viewModel.allApps.count) apps)")
 
             #if DEBUG
             if openAboutOnLaunch {
