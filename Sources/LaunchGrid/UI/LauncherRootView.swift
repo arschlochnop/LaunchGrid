@@ -797,6 +797,7 @@ struct LauncherRootView: View {
                                     isSelected: viewModel.selectedIndex == index,
                                     isFolderMergeTarget: false,
                                     revision: viewModel.iconWarmupRevision,
+                                    shortcutBadgeNumber: (viewModel.isSearching && index < 9) ? (index + 1) : nil,
                                     onLaunch: { viewModel.launchApp(app) },
                                     onRevealInFinder: { viewModel.revealInFinder(app) },
                                     onHide: { viewModel.hideAppWithUndo(app) },
@@ -827,6 +828,9 @@ struct LauncherRootView: View {
                 return "在「\(viewModel.selectedCategoryFilter.displayName)」中没有找到匹配「\(viewModel.searchQuery)」的应用"
             }
             return "没有找到匹配「\(viewModel.searchQuery)」的应用"
+        }
+        if viewModel.selectedCategoryFilter == .frequent {
+            return "暂无常用应用记录，日常打开应用后会自动汇总到这里"
         }
         return "「\(viewModel.selectedCategoryFilter.displayName)」中暂无应用"
     }
@@ -1000,6 +1004,7 @@ private struct AppTileView: View {
     let isSelected: Bool
     let isFolderMergeTarget: Bool
     let revision: Int
+    var shortcutBadgeNumber: Int? = nil
     let onLaunch: () -> Void
     let onRevealInFinder: () -> Void
     let onHide: () -> Void
@@ -1031,6 +1036,31 @@ private struct AppTileView: View {
                 .scaleEffect(isFolderMergeTarget ? 0.88 : (isHovering ? 1.06 : 1.0))
                 .animation(.easeOut(duration: 0.14), value: isHovering)
                 .animation(.easeOut(duration: 0.14), value: isFolderMergeTarget)
+
+                if let badge = shortcutBadgeNumber {
+                    VStack {
+                        HStack {
+                            Spacer()
+                            Text("⌘\(badge)")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.95))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(Color.black.opacity(0.68))
+                                        .overlay(
+                                            Capsule(style: .continuous)
+                                                .strokeBorder(.white.opacity(0.32), lineWidth: 0.8)
+                                        )
+                                )
+                                .shadow(color: .black.opacity(0.35), radius: 3, x: 0, y: 1)
+                        }
+                        Spacer()
+                    }
+                    .frame(width: iconSize + 10, height: iconSize + 10)
+                    .allowsHitTesting(false)
+                }
             }
             .frame(width: iconSize + 14, height: iconSize + 14)
 

@@ -112,6 +112,7 @@ private struct SettingsView: View {
 
     @State private var isRecordingHotKey = false
     @State private var showResetConfirmation = false
+    @State private var showClearUsageConfirmation = false
     @State private var pendingRestoreSnapshot: LayoutSnapshot?
     @State private var restoreFeedback: String?
 
@@ -165,6 +166,14 @@ private struct SettingsView: View {
             }
         } message: {
             Text("将恢复默认排序并解散所有已创建的文件夹（已隐藏应用列表保持不变）。")
+        }
+        .alert("清除所有使用记录？", isPresented: $showClearUsageConfirmation) {
+            Button("取消", role: .cancel) {}
+            Button("清除记录", role: .destructive) {
+                viewModel.clearUsageHistory()
+            }
+        } message: {
+            Text("将清空所有应用的启动次数与最近启动时间记录，不影响已排好的网格布局与文件夹。")
         }
         .alert(
             "还原到整理前布局？",
@@ -273,6 +282,20 @@ private struct SettingsView: View {
                 Text("仅放入未锁定的自动生成文件夹；手动建的文件夹，或重命名/增删成员后自动锁定的文件夹不受影响。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("使用频次记录")
+                        Text("已记录 \(viewModel.usageRecordCount) 个应用的启动频次（用于搜索排序与「常用」标签）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("清除使用记录", role: .destructive) {
+                        showClearUsageConfirmation = true
+                    }
+                    .disabled(viewModel.usageRecordCount == 0)
+                }
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

@@ -62,11 +62,15 @@ final class LauncherViewModel {
     private(set) var hideUndoToast: HiddenAppUndoToast?
     /// Available layout snapshots created before Smart Organize runs (newest first, up to 5).
     private(set) var layoutSnapshots: [LayoutSnapshot] = []
+    /// Local launch frequency and recency records stored separately in `usage-stats.json`.
+    private(set) var usageSnapshot: AppUsageSnapshot
 
     let iconCache: IconCache
     private let store: LayoutStore
+    private let usageStore: UsageStore
     private let excludedBundleIdentifiers: Set<String>
     private var watcher: DirectoryWatcher?
+    private var workspaceLaunchObserver: NSObjectProtocol?
     private var hideUndoDismissTask: Task<Void, Never>?
 
     /// Persisted canonical layout preserving hidden apps' exact slots and primary-screen page structure.
@@ -88,6 +92,8 @@ final class LauncherViewModel {
         iconCache: IconCache = .shared
     ) {
         self.store = store
+        self.usageStore = UsageStore(baseDirectory: store.baseDirectory)
+        self.usageSnapshot = usageStore.load()
         self.iconCache = iconCache
         let loadedSettings = store.loadSettings()
         self.settings = loadedSettings
@@ -109,6 +115,14 @@ final class LauncherViewModel {
         self.layoutSnapshots = store.listSnapshots()
 
         setupWatcher()
+        setupWorkspaceLaunchObserver()
+    }
+
+    isolated deinit {
+        if let observer = workspaceLaunchObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            workspaceLaunchObserver = nil
+        }
     }
 
     private func makeScanner() -> AppScanner {
@@ -149,8 +163,13 @@ final class LauncherViewModel {
         return CategoryFilterEngine.filteredApps(
             from: visibleApps,
             filter: selectedCategoryFilter,
-            query: searchQuery
+            query: searchQuery,
+            usageRecords: usageSnapshot.records
         )
+    }
+
+    var usageRecordCount: Int {
+        usageSnapshot.records.count
     }
 
     var searchResults: [AppItem] {
@@ -583,10 +602,36 @@ final class LauncherViewModel {
     // MARK: - Launching & Context Actions
 
     func launchApp(_ app: AppItem) {
+        recordAppLaunch(appKey: app.id)
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: config) { _, _ in }
         onAppLaunched?()
+    }
+
+    @discardableResult
+    func launchSearchResult(at index: Int) -> Bool {
+        guard isSearching, openFolderID == nil else { return false }
+        let results = flatGridApps
+        guard results.indices.contains(index) else { return false }
+        launchApp(results[index])
+        return true
+    }
+
+    func recordAppLaunch(appKey: String, now: Date = Date()) {
+        let updated = AppUsageScorer.recordingLaunch(of: appKey, in: usageSnapshot, now: now)
+        guard updated.didRecord else { return }
+        usageSnapshot = updated.snapshot
+        let snapshotToSave = updated.snapshot
+        let store = self.usageStore
+        Task.detached(priority: .utility) {
+            try? store.save(snapshotToSave)
+        }
+    }
+
+    func clearUsageHistory() {
+        usageSnapshot = .empty
+        try? usageStore.clear()
     }
 
     func revealInFinder(_ app: AppItem) {
@@ -785,7 +830,7 @@ final class LauncherViewModel {
         self.layout = projected
         self.availableCategoryFilters = CategoryFilterEngine.availableFilters(
             for: visibleApps,
-            includeFrequent: false
+            includeFrequent: true
         )
         if !availableCategoryFilters.contains(selectedCategoryFilter) {
             selectedCategoryFilter = .all
@@ -920,5 +965,48 @@ final class LauncherViewModel {
         }
         watcher.start()
         self.watcher = watcher
+    }
+
+    /// Observes system-wide app launches (Dock, Spotlight, Finder, other launchers, and LaunchGrid)
+    /// using public NSWorkspace notifications without requiring any macOS permissions.
+    private func setupWorkspaceLaunchObserver() {
+        workspaceLaunchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let runningApp = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let bundleID = runningApp?.bundleIdentifier
+            let bundleURL = runningApp?.bundleURL
+            let pid = runningApp?.processIdentifier
+            Task { @MainActor [weak self] in
+                self?.handleWorkspaceAppLaunch(bundleIdentifier: bundleID, bundleURL: bundleURL, pid: pid)
+            }
+        }
+    }
+
+    private func handleWorkspaceAppLaunch(bundleIdentifier: String?, bundleURL: URL?, pid: pid_t?) {
+        if let pid, pid == ProcessInfo.processInfo.processIdentifier {
+            return
+        }
+        if let bundleIdentifier, excludedBundleIdentifiers.contains(bundleIdentifier) {
+            return
+        }
+
+        if let canonicalPath = bundleURL?.resolvingSymlinksInPath().standardizedFileURL.path,
+           let matchedByURL = allApps.first(where: { $0.url.standardizedFileURL.path == canonicalPath }) {
+            recordAppLaunch(appKey: matchedByURL.id)
+            return
+        }
+
+        if let bundleIdentifier {
+            if let exact = appsByKey[bundleIdentifier] {
+                recordAppLaunch(appKey: exact.id)
+                return
+            }
+            if let matchedByBundle = allApps.first(where: { $0.bundleIdentifier == bundleIdentifier }) {
+                recordAppLaunch(appKey: matchedByBundle.id)
+            }
+        }
     }
 }

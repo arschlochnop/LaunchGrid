@@ -195,8 +195,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let initialPage {
                     viewModel.goToPage(initialPage)
                 }
-                if let initialCategoryArg, let category = AppCategory(rawValue: initialCategoryArg) {
-                    viewModel.selectCategoryFilter(.category(category))
+                if let initialCategoryArg {
+                    if initialCategoryArg == "frequent" {
+                        viewModel.selectCategoryFilter(.frequent)
+                    } else if let category = AppCategory(rawValue: initialCategoryArg) {
+                        viewModel.selectCategoryFilter(.category(category))
+                    }
                 }
                 if let initialQuery, !initialQuery.isEmpty {
                     viewModel.searchQuery = initialQuery

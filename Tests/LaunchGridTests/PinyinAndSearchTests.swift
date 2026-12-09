@@ -8,7 +8,8 @@ struct PinyinAndSearchTests {
         id: String,
         displayName: String,
         englishName: String? = nil,
-        fileName: String? = nil
+        fileName: String? = nil,
+        category: AppCategory = .other
     ) -> AppItem {
         let pinyin = PinyinConverter.convert(displayName)
         return AppItem(
@@ -20,7 +21,8 @@ struct PinyinAndSearchTests {
             fileName: fileName ?? displayName,
             pinyinFull: pinyin.full,
             pinyinInitials: pinyin.initials,
-            pinyinSyllables: pinyin.syllables
+            pinyinSyllables: pinyin.syllables,
+            category: category
         )
     }
 
@@ -113,5 +115,77 @@ struct PinyinAndSearchTests {
 
         #expect(results.first?.id == "com.example.app188")
         #expect(elapsedMs < 50.0)
+    }
+
+    @Test("频次加权：同档内按频次排序，最多越过相邻一档，低质量匹配绝不压过高质量匹配")
+    func frecencyRankingWithinTierAndAtMostOneAdjacentTier() {
+        // 1. 同档内（均为前缀匹配 "终端"）：高频应用排在前面
+        let prefixA = makeApp(id: "prefixA", displayName: "终端A", englishName: "TermA")
+        let prefixB = makeApp(id: "prefixB", displayName: "终端B", englishName: "TermB")
+        let sameTier = AppSearchEngine.search(
+            query: "终端",
+            in: [prefixA, prefixB],
+            usageScores: ["prefixB": 3.5]
+        )
+        #expect(sameTier.map(\.id) == ["prefixB", "prefixA"])
+
+        // 2. 最多越过相邻一档：极高频首字母匹配（Tier 5: 510 + 125 = 635）可越过零使用的前缀匹配（Tier 6: 610），
+        //    但绝不能越过两档压过精确匹配（Tier 7: 700）
+        let exact = makeApp(id: "exact", displayName: "wx", englishName: "wx")             // Tier 7 (700)
+        let prefix = makeApp(id: "prefix", displayName: "wxTool", englishName: "wxTool")   // Tier 6 (610)
+        let initials = makeApp(id: "initials", displayName: "微信", englishName: "WeChat")  // Tier 5 (510)
+        let sub = makeApp(id: "sub", displayName: "超级wx工具", englishName: "SuperWX")      // Tier 3 (310)
+
+        let extremeScores: [String: Double] = [
+            "initials": 50.0, // 触顶 +125 -> 635（可越过 prefix 610，但 < exact 700）
+            "sub": 999.0      // 触顶 +125 -> 435（绝不能越过 initials 510 / prefix 610 / exact 700）
+        ]
+        let ranked = AppSearchEngine.search(
+            query: "wx",
+            in: [sub, initials, prefix, exact],
+            usageScores: extremeScores
+        )
+        #expect(ranked.map(\.id) == ["exact", "initials", "prefix", "sub"])
+    }
+
+    @Test("支持按分类显示名与分类拼音搜索，且分类匹配排在正常匹配之后")
+    func categoryNameAndPinyinSearchRankedAfterNormalMatches() {
+        let chrome = makeApp(id: "chrome", displayName: "Google Chrome", category: .browser)
+        let safari = makeApp(id: "safari", displayName: "Safari", category: .browser)
+        let devTool = makeApp(id: "devtool", displayName: "开发者文档", category: .office)
+        let xcode = makeApp(id: "xcode", displayName: "Xcode", category: .development)
+        let claude = makeApp(id: "claude", displayName: "Claude", category: .aiTools)
+
+        let apps = [chrome, safari, devTool, xcode, claude]
+
+        // 按中文分类名搜「浏览器」
+        let byChinese = AppSearchEngine.search(query: "浏览器", in: apps)
+        #expect(Set(byChinese.map(\.id)) == ["chrome", "safari"])
+
+        // 按分类全拼 / 首字母搜
+        let byFullPinyin = AppSearchEngine.search(query: "liulanqi", in: apps)
+        #expect(Set(byFullPinyin.map(\.id)) == ["chrome", "safari"])
+
+        let byInitials = AppSearchEngine.search(query: "llq", in: apps)
+        #expect(Set(byInitials.map(\.id)) == ["chrome", "safari"])
+
+        // 搜「开发」或 "kaifa" / "kf"：名称正常命中的「开发者文档」必须排在仅靠分类命中的 Xcode 之前，
+        // 即使 Xcode 拥有极高使用频次也不得压过正常名称匹配！
+        let devResults = AppSearchEngine.search(
+            query: "开发",
+            in: apps,
+            usageScores: ["xcode": 999.0]
+        )
+        #expect(devResults.map(\.id) == ["devtool", "xcode"])
+
+        let devByPinyin = AppSearchEngine.search(
+            query: "kaifa",
+            in: apps,
+            usageScores: ["xcode": 999.0]
+        )
+        #expect(devByPinyin.map(\.id) == ["devtool", "xcode"])
+
+        let aiResults = AppSearchEngine.search(query: "ai", in: apps)
+        #expect(aiResults.contains { $0.id == "claude" })
     }
 }

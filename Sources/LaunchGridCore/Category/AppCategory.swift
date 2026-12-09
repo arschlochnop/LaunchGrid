@@ -46,4 +46,34 @@ public enum AppCategory: String, CaseIterable, Codable, Hashable, Sendable {
         case .other: return "square.grid.2x2"
         }
     }
+
+    /// Precomputed lowercase display name and pinyin metadata for zero-cost category search.
+    public struct SearchMetadata: Sendable {
+        public let displayLower: String
+        public let compactDisplayLower: String
+        public let pinyinFull: String
+        public let pinyinInitials: String
+        public let pinyinSyllables: [String]
+    }
+
+    private static let cachedSearchMetadata: [AppCategory: SearchMetadata] = {
+        var table: [AppCategory: SearchMetadata] = [:]
+        for category in AppCategory.allCases {
+            let lower = category.displayName.lowercased()
+            let compact = lower.filter { !$0.isWhitespace }
+            let py = PinyinConverter.convert(category.displayName)
+            table[category] = SearchMetadata(
+                displayLower: lower,
+                compactDisplayLower: compact,
+                pinyinFull: py.full,
+                pinyinInitials: py.initials,
+                pinyinSyllables: py.syllables
+            )
+        }
+        return table
+    }()
+
+    public var searchMetadata: SearchMetadata {
+        Self.cachedSearchMetadata[self]!
+    }
 }

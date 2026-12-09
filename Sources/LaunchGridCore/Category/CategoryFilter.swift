@@ -73,12 +73,20 @@ public enum CategoryFilterEngine {
     public static func filteredApps(
         from visibleApps: [AppItem],
         filter: LauncherCategoryFilter,
-        query: String
+        query: String,
+        usageRecords: [String: AppUsageRecord] = [:],
+        now: Date = Date()
     ) -> [AppItem] {
         let base: [AppItem]
         switch filter {
-        case .all, .frequent:
+        case .all:
             base = visibleApps
+        case .frequent:
+            base = AppUsageScorer.topFrequentApps(
+                from: visibleApps,
+                records: usageRecords,
+                now: now
+            )
         case .category(let category):
             base = visibleApps.filter { $0.category == category }
         }
@@ -87,7 +95,10 @@ public enum CategoryFilterEngine {
         guard !trimmed.isEmpty else {
             return base
         }
-        return AppSearchEngine.search(query: trimmed, in: base)
+        let scores = usageRecords.isEmpty
+            ? [:]
+            : AppUsageScorer.frecencyScores(from: usageRecords, now: now)
+        return AppSearchEngine.search(query: trimmed, in: base, usageScores: scores)
     }
 
     /// Resolves what `Esc` should do in non-modal launcher state (no Trash overlay and no open folder):

@@ -447,6 +447,14 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             return nil
         }
 
+        // ⌘1 .. ⌘9 -> directly launch the 1st..9th search result while searching
+        if flags == .command && viewModel.openFolderID == nil && viewModel.isSearching {
+            if let index = Self.commandNumberIndex(for: event.keyCode) {
+                _ = viewModel.launchSearchResult(at: index)
+                return nil
+            }
+        }
+
         // ⌘← / ⌘→ -> direct page flip
         if flags == .command && event.keyCode == 123 {
             viewModel.previousPage()
@@ -574,6 +582,21 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             if self.scrollPagingEngine.handleIdleTimeout() == .cancelOffset {
                 self.viewModel.pageSwipeOffset = 0
             }
+        }
+    }
+
+    private static func commandNumberIndex(for keyCode: UInt16) -> Int? {
+        switch keyCode {
+        case 18: return 0 // 1
+        case 19: return 1 // 2
+        case 20: return 2 // 3
+        case 21: return 3 // 4
+        case 23: return 4 // 5
+        case 22: return 5 // 6
+        case 26: return 6 // 7
+        case 28: return 7 // 8
+        case 25: return 8 // 9
+        default: return nil
         }
     }
 
