@@ -10,6 +10,12 @@ struct TrashConfirmationState: Equatable {
     var errorMessage: String?
 }
 
+/// Ephemeral undo toast shown after hiding an app from a context menu.
+struct HiddenAppUndoToast: Equatable {
+    let appKey: String
+    let displayName: String
+}
+
 @MainActor
 @Observable
 final class LauncherViewModel {
@@ -48,11 +54,14 @@ final class LauncherViewModel {
     /// App awaiting "move to Trash" confirmation. While non-nil the overlay is modal: the window
     /// controller swallows every key, scroll and swipe, and the launcher does not auto-hide.
     private(set) var trashConfirmation: TrashConfirmationState?
+    /// Brief toast allowing one-click undo immediately after hiding an app via right-click menu.
+    private(set) var hideUndoToast: HiddenAppUndoToast?
 
     let iconCache: IconCache
     private let store: LayoutStore
-    private let scanner: AppScanner
+    private let excludedBundleIdentifiers: Set<String>
     private var watcher: DirectoryWatcher?
+    private var hideUndoDismissTask: Task<Void, Never>?
 
     /// Persisted canonical layout preserving hidden apps' exact slots and primary-screen page structure.
     private var canonicalLayout: GridLayout = GridLayout()
@@ -89,13 +98,22 @@ final class LauncherViewModel {
         if let myBundleID = Bundle.main.bundleIdentifier {
             excluded.insert(myBundleID)
         }
-        self.scanner = AppScanner(
-            searchDirectories: AppScanner.defaultDirectories,
-            maxSubdirectoryDepth: 1,
-            excludedBundleIdentifiers: excluded
-        )
+        self.excludedBundleIdentifiers = excluded
 
         setupWatcher()
+    }
+
+    private func makeScanner() -> AppScanner {
+        let categorizer = AppCategorizer(
+            dataDirectory: store.baseDirectory,
+            rawUserOverrides: settings.categoryOverrides
+        )
+        return AppScanner(
+            searchDirectories: AppScanner.defaultDirectories,
+            maxSubdirectoryDepth: 1,
+            excludedBundleIdentifiers: excludedBundleIdentifiers,
+            categorizer: categorizer
+        )
     }
 
     // MARK: - Computed state
@@ -163,7 +181,7 @@ final class LauncherViewModel {
     }
 
     private func performSingleRefresh() async {
-        let scanner = self.scanner
+        let scanner = makeScanner()
         let scanned = await Task.detached(priority: .userInitiated) {
             scanner.scan()
         }.value
@@ -235,6 +253,7 @@ final class LauncherViewModel {
         openFolderID = nil
         folderSelectedIndex = nil
         isEditingFolderName = false
+        dismissHideUndoToast()
         // Drop an unanswered confirmation, but keep an in-flight move or an unread error so the
         // outcome is never lost by hiding and reopening the launcher.
         if trashConfirmation?.phase == .confirming {
@@ -294,6 +313,32 @@ final class LauncherViewModel {
         try? store.saveSettings(settings)
         // Canonical layout retains original position; just re-project visible display layout!
         rebuildDisplayLayout()
+        if openFolderID != nil && openFolder == nil {
+            closeFolder()
+        }
+    }
+
+    func hideAppWithUndo(_ app: AppItem) {
+        setAppHidden(app.id, hidden: true)
+        hideUndoDismissTask?.cancel()
+        hideUndoToast = HiddenAppUndoToast(appKey: app.id, displayName: app.displayName)
+        hideUndoDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(4.5))
+            guard !Task.isCancelled else { return }
+            self?.hideUndoToast = nil
+        }
+    }
+
+    func undoHideApp() {
+        guard let toast = hideUndoToast else { return }
+        dismissHideUndoToast()
+        setAppHidden(toast.appKey, hidden: false)
+    }
+
+    func dismissHideUndoToast() {
+        hideUndoDismissTask?.cancel()
+        hideUndoDismissTask = nil
+        hideUndoToast = nil
     }
 
     func showAllHiddenApps() {
@@ -378,11 +423,18 @@ final class LauncherViewModel {
 
     @discardableResult
     func mergeAppsIntoFolder(draggedAppKey: String, ontoAppKey targetAppKey: String) -> UUID? {
+        let folderName: String
+        if let draggedApp = appsByKey[draggedAppKey],
+           let targetApp = appsByKey[targetAppKey] {
+            folderName = LayoutEngine.suggestedFolderName(for: draggedApp.category, and: targetApp.category)
+        } else {
+            folderName = "新建文件夹"
+        }
         let result = LayoutEngine.createFolder(
             in: canonicalLayout,
             draggedAppKey: draggedAppKey,
             ontoAppKey: targetAppKey,
-            defaultName: "新建文件夹"
+            defaultName: folderName
         )
         guard let folderID = result.folderID else { return nil }
         applyCanonicalUpdate(result.layout, persist: true)

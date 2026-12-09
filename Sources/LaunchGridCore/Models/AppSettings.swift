@@ -104,24 +104,57 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var iconSize: Double
     public var gridMode: GridDimensionsMode
     public var hiddenAppKeys: [String]
+    /// Per-app user category overrides keyed by stable `AppItem.id`, storing `AppCategory.rawValue`.
+    public var categoryOverrides: [String: String]
 
     public static let `default` = AppSettings(
         hotKey: .defaultHotKey,
         iconSize: 84,
         gridMode: .auto,
-        hiddenAppKeys: []
+        hiddenAppKeys: [],
+        categoryOverrides: [:]
     )
 
     public init(
         hotKey: HotKeyConfig = .defaultHotKey,
         iconSize: Double = 84,
         gridMode: GridDimensionsMode = .auto,
-        hiddenAppKeys: [String] = []
+        hiddenAppKeys: [String] = [],
+        categoryOverrides: [String: String] = [:]
     ) {
         self.hotKey = hotKey
         self.iconSize = iconSize
         self.gridMode = gridMode
         self.hiddenAppKeys = hiddenAppKeys
+        self.categoryOverrides = categoryOverrides
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case hotKey
+        case iconSize
+        case gridMode
+        case hiddenAppKeys
+        case categoryOverrides
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.hotKey = try container.decodeIfPresent(HotKeyConfig.self, forKey: .hotKey) ?? .defaultHotKey
+        self.iconSize = try container.decodeIfPresent(Double.self, forKey: .iconSize) ?? 84
+        self.gridMode = try container.decodeIfPresent(GridDimensionsMode.self, forKey: .gridMode) ?? .auto
+        self.hiddenAppKeys = try container.decodeIfPresent([String].self, forKey: .hiddenAppKeys) ?? []
+        self.categoryOverrides = try container.decodeIfPresent([String: String].self, forKey: .categoryOverrides) ?? [:]
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(hotKey, forKey: .hotKey)
+        try container.encode(iconSize, forKey: .iconSize)
+        try container.encode(gridMode, forKey: .gridMode)
+        try container.encode(hiddenAppKeys, forKey: .hiddenAppKeys)
+        if !categoryOverrides.isEmpty {
+            try container.encode(categoryOverrides, forKey: .categoryOverrides)
+        }
     }
 }
 

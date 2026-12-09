@@ -24,6 +24,9 @@ let package = Package(
         .target(
             name: "LaunchGridCore",
             path: "Sources/LaunchGridCore",
+            resources: [
+                .process("Resources")
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -44,6 +47,9 @@ let package = Package(
             name: "LaunchGridTests",
             dependencies: ["LaunchGridCore"],
             path: "Tests/LaunchGridTests",
+            resources: [
+                .process("Fixtures")
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

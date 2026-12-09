@@ -1,0 +1,3682 @@
+[
+  {
+    "bundleID" : "com.runningwithcrayons.Alfred",
+    "displayName" : "Alfred",
+    "documentExtensions" : [
+      "alfred3workflow",
+      "alfred4workflow",
+      "alfred5workflow",
+      "alfredappearance",
+      "alfredpreferences",
+      "alfredsnippets",
+      "alfredworkflow"
+    ],
+    "documentUTIs" : [
+      "com.runningwithcrayons.alfred.appearance",
+      "com.runningwithcrayons.alfred.preferences",
+      "com.runningwithcrayons.alfred.snippets",
+      "com.runningwithcrayons.alfred.workflow"
+    ],
+    "fileName" : "Alfred 5",
+    "path" : "\/Applications\/Alfred 5.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "alfred"
+    ]
+  },
+  {
+    "bundleID" : "com.google.antigravity",
+    "displayName" : "Antigravity",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Antigravity",
+    "path" : "\/Applications\/Antigravity.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "antigravity"
+    ]
+  },
+  {
+    "bundleID" : "com.nektony.App-Cleaner-SIII",
+    "displayName" : "App Cleaner 9",
+    "documentExtensions" : [
+      "app",
+      "trforau"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "App Cleaner 9",
+    "path" : "\/Applications\/App Cleaner 9.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "Watchdata.BOC-USBKey-Tool-5-1",
+    "displayName" : "BOC USBKey Tool 5.1",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "BOC USBKey Tool 5.1",
+    "path" : "\/Applications\/BOC USBKey Tool 5.1.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.watchdata.BOC-Uninstall-USBKey-Tool-5-1",
+    "displayName" : "BOC Uninstall USBKey Tool 5.1",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "BOC Uninstall USBKey Tool 5.1",
+    "path" : "\/Applications\/BOC Uninstall USBKey Tool 5.1.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.now.gg.BlueStacksAirMIM",
+    "displayName" : "BlueStacks Air multi-instance manager",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "BlueStacks Air multi-instance manager",
+    "path" : "\/Applications\/BlueStacks Air multi-instance manager.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.now.gg.BlueStacks",
+    "displayName" : "BlueStacks",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "BlueStacks",
+    "path" : "\/Applications\/BlueStacks.app",
+    "urlSchemes" : [
+      "bluestacksgp"
+    ]
+  },
+  {
+    "bundleID" : "com.lemon.lvoverseas",
+    "displayName" : "CapCut",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "CapCut",
+    "path" : "\/Applications\/CapCut.app",
+    "systemCategory" : "public.app-category.video",
+    "urlSchemes" : [
+      "capcut"
+    ]
+  },
+  {
+    "bundleID" : "com.openai.codex",
+    "displayName" : "ChatGPT",
+    "documentExtensions" : [
+      "csv",
+      "docx",
+      "pptx",
+      "skill",
+      "tsv",
+      "xls",
+      "xlsm",
+      "xlsx"
+    ],
+    "documentUTIs" : [
+      "com.openai.codex.skill",
+      "public.comma-separated-values-text",
+      "public.data",
+      "public.folder",
+      "public.tab-separated-values-text"
+    ],
+    "fileName" : "ChatGPT",
+    "path" : "\/Applications\/ChatGPT.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "codex",
+      "http",
+      "https"
+    ]
+  },
+  {
+    "bundleID" : "io.github.clash-verge-rev.clash-verge-rev",
+    "displayName" : "Clash Verge",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Clash Verge",
+    "path" : "\/Applications\/Clash Verge.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "clash",
+      "clash-verge"
+    ]
+  },
+  {
+    "bundleID" : "com.anthropic.claudefordesktop",
+    "displayName" : "Claude",
+    "documentExtensions" : [
+      "dxt",
+      "mcpb",
+      "skill"
+    ],
+    "documentUTIs" : [
+      "public.data",
+      "public.folder"
+    ],
+    "fileName" : "Claude",
+    "path" : "\/Applications\/Claude.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "claude",
+      "msauth.com.anthropic.claudefordesktop"
+    ]
+  },
+  {
+    "bundleID" : "cn.com.cfca.CryptoKitSafari.BOC",
+    "displayName" : "CryptoKitSafari.BOC",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "CryptoKitSafari.BOC",
+    "path" : "\/Applications\/CryptoKitSafari.BOC.app",
+    "urlSchemes" : [
+      "cn.com.cfca.cryptokitsafari.boc"
+    ]
+  },
+  {
+    "bundleID" : "com.zengobi.curio",
+    "displayName" : "Curio",
+    "documentExtensions" : [
+      "*",
+      "curio",
+      "curiostyle",
+      "gif",
+      "htm",
+      "html",
+      "jpe",
+      "jpeg",
+      "jpg",
+      "png",
+      "rtf",
+      "rtfd",
+      "sisl",
+      "text",
+      "txt",
+      "webarchive"
+    ],
+    "documentUTIs" : [
+      "com.zengobi.curio.asset"
+    ],
+    "fileName" : "Curio",
+    "path" : "\/Applications\/Curio.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "curio"
+    ]
+  },
+  {
+    "bundleID" : "com.todesktop.230313mzl4w4u92",
+    "displayName" : "Cursor",
+    "documentExtensions" : [
+      "ascx",
+      "asp",
+      "aspx",
+      "bash",
+      "bash_login",
+      "bash_logout",
+      "bash_profile",
+      "bashrc",
+      "bat",
+      "bowerrc",
+      "c",
+      "c++",
+      "cc",
+      "cfg",
+      "cjs",
+      "clj",
+      "cljs",
+      "cljx",
+      "clojure",
+      "cls",
+      "cmake",
+      "cmd",
+      "code-workspace",
+      "coffee",
+      "config",
+      "containerfile",
+      "cpp",
+      "cs",
+      "cshtml",
+      "csproj",
+      "css",
+      "csv",
+      "csx",
+      "ctp",
+      "cxx",
+      "dart",
+      "diff",
+      "dockerfile",
+      "dot",
+      "dtd",
+      "editorconfig",
+      "edn",
+      "erb",
+      "eyaml",
+      "eyml",
+      "fs",
+      "fsi",
+      "fsscript",
+      "fsx",
+      "gemspec",
+      "gitattributes",
+      "gitconfig",
+      "gitignore",
+      "go",
+      "gradle",
+      "groovy",
+      "h",
+      "h++",
+      "handlebars",
+      "hbs",
+      "hh",
+      "hpp",
+      "htm",
+      "html",
+      "hxx",
+      "ini",
+      "ipynb",
+      "jade",
+      "jav",
+      "java",
+      "js",
+      "jscsrc",
+      "jshintrc",
+      "jshtm",
+      "json",
+      "jsp",
+      "jsx",
+      "less",
+      "lock",
+      "log",
+      "lua",
+      "m",
+      "makefile",
+      "markdown",
+      "md",
+      "mdoc",
+      "mdown",
+      "mdtext",
+      "mdtxt",
+      "mdwn",
+      "mjs",
+      "mk",
+      "mkd",
+      "mkdn",
+      "ml",
+      "mli",
+      "mm",
+      "php",
+      "phtml",
+      "pl",
+      "pl6",
+      "plist",
+      "pm",
+      "pm6",
+      "pod",
+      "pp",
+      "profile",
+      "properties",
+      "ps1",
+      "psd1",
+      "psgi",
+      "psm1",
+      "pug",
+      "py",
+      "pyi",
+      "r",
+      "rb",
+      "rhistory",
+      "rprofile",
+      "rs",
+      "rst",
+      "rt",
+      "sass",
+      "scss",
+      "sh",
+      "shtml",
+      "sql",
+      "svg",
+      "swift",
+      "t",
+      "tex",
+      "toml",
+      "ts",
+      "tsx",
+      "txt",
+      "vb",
+      "vue",
+      "wxi",
+      "wxl",
+      "wxs",
+      "xaml",
+      "xcodeproj",
+      "xcworkspace",
+      "xhtml",
+      "xml",
+      "yaml",
+      "yml",
+      "zlogin",
+      "zlogout",
+      "zprofile",
+      "zsh",
+      "zshenv",
+      "zshrc"
+    ],
+    "documentUTIs" : [
+      "public.folder"
+    ],
+    "fileName" : "Cursor",
+    "path" : "\/Applications\/Cursor.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "cursor"
+    ]
+  },
+  {
+    "bundleID" : "com.alibaba.DingTalkMac",
+    "displayName" : "DingTalk",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "DingTalk",
+    "path" : "\/Applications\/DingTalk.app",
+    "urlSchemes" : [
+      "dingtalk"
+    ]
+  },
+  {
+    "bundleID" : "com.docker.docker",
+    "displayName" : "Docker",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Docker",
+    "path" : "\/Applications\/Docker.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "docker-desktop"
+    ]
+  },
+  {
+    "bundleID" : "com.bot.pc.doubao",
+    "displayName" : "Doubao",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.compuserve.gif",
+      "com.microsoft.bmp",
+      "com.microsoft.excel.xls",
+      "com.microsoft.ico",
+      "com.microsoft.word.doc",
+      "com.netscape.javascript-source",
+      "org.chromium.extension",
+      "org.chromium.shortcut",
+      "org.ietf.mhtml",
+      "org.openxmlformats.presentationml.presentation",
+      "org.openxmlformats.spreadsheetml.sheet",
+      "org.openxmlformats.wordprocessingml.document",
+      "org.webmproject.webm",
+      "org.webmproject.webp",
+      "org.xiph.ogg-audio",
+      "org.xiph.ogv",
+      "public.apng",
+      "public.avif",
+      "public.avifs",
+      "public.comma-separated-values-text",
+      "public.heic",
+      "public.heics",
+      "public.heif",
+      "public.heifs",
+      "public.html",
+      "public.ico",
+      "public.jfif",
+      "public.jpeg",
+      "public.png",
+      "public.rle",
+      "public.svg-image",
+      "public.text",
+      "public.web",
+      "public.xhtml"
+    ],
+    "fileName" : "Doubao",
+    "path" : "\/Applications\/Doubao.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "doubaoapp"
+    ]
+  },
+  {
+    "bundleID" : "com.izual.Easydict",
+    "displayName" : "Easydict",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Easydict",
+    "path" : "\/Applications\/Easydict.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "easydict"
+    ]
+  },
+  {
+    "bundleID" : "com.google.Chrome",
+    "displayName" : "Google Chrome",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.compuserve.gif",
+      "com.netscape.javascript-source",
+      "org.chromium.extension",
+      "org.chromium.shortcut",
+      "org.ietf.mhtml",
+      "org.webmproject.webm",
+      "org.webmproject.webp",
+      "org.xiph.ogg-audio",
+      "org.xiph.ogv",
+      "public.html",
+      "public.jpeg",
+      "public.png",
+      "public.svg-image",
+      "public.text",
+      "public.xhtml"
+    ],
+    "fileName" : "Google Chrome",
+    "path" : "\/Applications\/Google Chrome.app",
+    "urlSchemes" : [
+      "file",
+      "http",
+      "https"
+    ]
+  },
+  {
+    "bundleID" : "io.github.arschlochnop.HopClip",
+    "displayName" : "HopClip",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "HopClip",
+    "path" : "\/Applications\/HopClip.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.hexrays.ida",
+    "displayName" : "IDA Pro",
+    "documentExtensions" : [
+      "*",
+      "i64",
+      "idb"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "IDA Professional 9.4",
+    "path" : "\/Applications\/IDA Professional 9.4.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.electron.lark",
+    "displayName" : "Lark",
+    "documentExtensions" : [
+      "eml",
+      "msg"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Lark",
+    "path" : "\/Applications\/Lark.app",
+    "systemCategory" : "public.app-category.business",
+    "urlSchemes" : [
+      "feishu",
+      "feishu-open",
+      "lark",
+      "mailto",
+      "x-feishu"
+    ]
+  },
+  {
+    "bundleID" : "com.larksuite.larkApp",
+    "displayName" : "LarkSuite",
+    "documentExtensions" : [
+      "eml",
+      "msg"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "LarkSuite",
+    "path" : "\/Applications\/LarkSuite.app",
+    "systemCategory" : "public.app-category.business",
+    "urlSchemes" : [
+      "feishu",
+      "feishu-open",
+      "lark",
+      "mailto",
+      "x-lark"
+    ]
+  },
+  {
+    "bundleID" : "com.jinghaoshe.ezip",
+    "displayName" : "MacZip",
+    "documentExtensions" : [
+      "000",
+      "001",
+      "002",
+      "003",
+      "004",
+      "005",
+      "006",
+      "007",
+      "008",
+      "009",
+      "010",
+      "011",
+      "012",
+      "013",
+      "014",
+      "015",
+      "016",
+      "017",
+      "018",
+      "019",
+      "020",
+      "021",
+      "022",
+      "023",
+      "024",
+      "025",
+      "026",
+      "027",
+      "028",
+      "029",
+      "030",
+      "031",
+      "032",
+      "033",
+      "034",
+      "035",
+      "036",
+      "037",
+      "038",
+      "039",
+      "040",
+      "041",
+      "042",
+      "043",
+      "044",
+      "045",
+      "046",
+      "047",
+      "048",
+      "049",
+      "050",
+      "051",
+      "052",
+      "053",
+      "054",
+      "055",
+      "056",
+      "057",
+      "058",
+      "059",
+      "060",
+      "061",
+      "062",
+      "063",
+      "064",
+      "065",
+      "066",
+      "067",
+      "068",
+      "069",
+      "070",
+      "071",
+      "072",
+      "073",
+      "074",
+      "075",
+      "076",
+      "077",
+      "078",
+      "079",
+      "080",
+      "081",
+      "082",
+      "083",
+      "084",
+      "085",
+      "086",
+      "087",
+      "088",
+      "089",
+      "090",
+      "091",
+      "092",
+      "093",
+      "094",
+      "095",
+      "096",
+      "097",
+      "098",
+      "099",
+      "7z",
+      "a",
+      "apk",
+      "bz",
+      "bz2",
+      "bzip2",
+      "cab",
+      "cbr",
+      "cbz",
+      "cpgz",
+      "cpio",
+      "exe",
+      "gtar",
+      "gz",
+      "gzip",
+      "ipa",
+      "iso",
+      "jar",
+      "lha",
+      "lz",
+      "lzh",
+      "lzip",
+      "lzma",
+      "lzo",
+      "lzop",
+      "pax",
+      "r00",
+      "r01",
+      "r02",
+      "r03",
+      "r04",
+      "r05",
+      "r06",
+      "r07",
+      "r08",
+      "r09",
+      "r10",
+      "r11",
+      "r12",
+      "r13",
+      "r14",
+      "r15",
+      "r16",
+      "r17",
+      "r18",
+      "r19",
+      "r20",
+      "r21",
+      "r22",
+      "r23",
+      "r24",
+      "r25",
+      "r26",
+      "r27",
+      "r28",
+      "r29",
+      "r30",
+      "r31",
+      "r32",
+      "r33",
+      "r34",
+      "r35",
+      "r36",
+      "r37",
+      "r38",
+      "r39",
+      "r40",
+      "r41",
+      "r42",
+      "r43",
+      "r44",
+      "r45",
+      "r46",
+      "r47",
+      "r48",
+      "r49",
+      "r50",
+      "r51",
+      "r52",
+      "r53",
+      "r54",
+      "r55",
+      "r56",
+      "r57",
+      "r58",
+      "r59",
+      "r60",
+      "r61",
+      "r62",
+      "r63",
+      "r64",
+      "r65",
+      "r66",
+      "r67",
+      "r68",
+      "r69",
+      "r70",
+      "r71",
+      "r72",
+      "r73",
+      "r74",
+      "r75",
+      "r76",
+      "r77",
+      "r78",
+      "r79",
+      "r80",
+      "r81",
+      "r82",
+      "r83",
+      "r84",
+      "r85",
+      "r86",
+      "r87",
+      "r88",
+      "r89",
+      "r90",
+      "r91",
+      "r92",
+      "r93",
+      "r94",
+      "r95",
+      "r96",
+      "r97",
+      "r98",
+      "r99",
+      "rar",
+      "tar",
+      "tar-gz",
+      "tar-z",
+      "taz",
+      "tbz",
+      "tbz2",
+      "tgz",
+      "tlz",
+      "txz",
+      "tzo",
+      "war",
+      "xapk",
+      "xar",
+      "xz",
+      "z",
+      "z01",
+      "z02",
+      "z03",
+      "z04",
+      "z05",
+      "z06",
+      "z07",
+      "z08",
+      "z09",
+      "z10",
+      "z11",
+      "z12",
+      "z13",
+      "z14",
+      "z15",
+      "z16",
+      "z17",
+      "z18",
+      "z19",
+      "z20",
+      "z21",
+      "z22",
+      "z23",
+      "z24",
+      "z25",
+      "z26",
+      "z27",
+      "z28",
+      "z29",
+      "z30",
+      "z31",
+      "z32",
+      "z33",
+      "z34",
+      "z35",
+      "z36",
+      "z37",
+      "z38",
+      "z39",
+      "z40",
+      "z41",
+      "z42",
+      "z43",
+      "z44",
+      "z45",
+      "z46",
+      "z47",
+      "z48",
+      "z49",
+      "z50",
+      "z51",
+      "z52",
+      "z53",
+      "z54",
+      "z55",
+      "z56",
+      "z57",
+      "z58",
+      "z59",
+      "z60",
+      "z61",
+      "z62",
+      "z63",
+      "z64",
+      "z65",
+      "z66",
+      "z67",
+      "z68",
+      "z69",
+      "z70",
+      "z71",
+      "z72",
+      "z73",
+      "z74",
+      "z75",
+      "z76",
+      "z77",
+      "z78",
+      "z79",
+      "z80",
+      "z81",
+      "z82",
+      "z83",
+      "z84",
+      "z85",
+      "z86",
+      "z87",
+      "z88",
+      "z89",
+      "z90",
+      "z91",
+      "z92",
+      "z93",
+      "z94",
+      "z95",
+      "z96",
+      "z97",
+      "z98",
+      "z99",
+      "zip"
+    ],
+    "documentUTIs" : [
+      "com.android.package-archive",
+      "com.apple.bom-compressed-cpio",
+      "com.apple.itunes.ipa",
+      "com.apple.xar-archive",
+      "com.microsoft.cab-archive",
+      "com.microsoft.windows-executable",
+      "com.pkware.zip-archive",
+      "com.rarlab.rar-archive",
+      "com.sun.java-archive",
+      "com.sun.web-application-archive",
+      "cx.c3.compress-tar-archive",
+      "cx.c3.lha-archive",
+      "cx.c3.pax-archive",
+      "org.7-zip.7-zip-archive",
+      "org.bzip.bzip2-archive",
+      "org.bzip.bzip2-tar-archive",
+      "org.gnu.gnu-tar-archive",
+      "org.gnu.gnu-zip-archive",
+      "org.gnu.gnu-zip-tar-archive",
+      "org.tukaani.lzma-archive",
+      "org.tukaani.xz-archive",
+      "org.tukaani.xz-tar-archive",
+      "public.archive.apk",
+      "public.archive.cab",
+      "public.bzip2-archive",
+      "public.cpio-archive",
+      "public.iso-image",
+      "public.lzip-archive",
+      "public.lzip-tar-archive",
+      "public.lzma-archive",
+      "public.lzop-archive",
+      "public.lzop-tar-archive",
+      "public.pax-archive",
+      "public.tar-archive",
+      "public.tar-bzip2-archive",
+      "public.tar-xz-archive",
+      "public.xar-archive",
+      "public.xz-archive",
+      "public.z-archive",
+      "public.zip-archive",
+      "public.zip-archive.first-part"
+    ],
+    "fileName" : "MacZip",
+    "path" : "\/Applications\/MacZip.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.microsoft.edgemac",
+    "displayName" : "Microsoft Edge",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.compuserve.gif",
+      "com.netscape.javascript-source",
+      "org.chromium.extension",
+      "org.chromium.shortcut",
+      "org.ietf.mhtml",
+      "org.webmproject.webm",
+      "org.webmproject.webp",
+      "org.xiph.ogg-audio",
+      "org.xiph.ogv",
+      "public.avif",
+      "public.html",
+      "public.jpeg",
+      "public.png",
+      "public.svg-image",
+      "public.text",
+      "public.xhtml"
+    ],
+    "fileName" : "Microsoft Edge",
+    "path" : "\/Applications\/Microsoft Edge.app",
+    "urlSchemes" : [
+      "file",
+      "http",
+      "https",
+      "microsoft-edge"
+    ]
+  },
+  {
+    "bundleID" : "moe.sekiu.MiniLPA",
+    "displayName" : "MiniLPA",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "MiniLPA",
+    "path" : "\/Applications\/MiniLPA.app",
+    "systemCategory" : "public.app-category.MiniLPA",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.caldis.Mos",
+    "displayName" : "Mos",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Mos",
+    "path" : "\/Applications\/Mos.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.paragon-software.ntfs.fsapp",
+    "displayName" : "NTFS for Mac",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "NTFS for Mac",
+    "path" : "\/Applications\/NTFS for Mac.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.navicat.NavicatPremium",
+    "displayName" : "Navicat Premium",
+    "documentExtensions" : [
+      "db",
+      "db3",
+      "nagg",
+      "nbi",
+      "ncharts",
+      "ndm2",
+      "ndmc2",
+      "ndml2",
+      "nescmariadb",
+      "nescmongodb",
+      "nescmssql",
+      "nescmysql",
+      "nescora",
+      "nescpgsql",
+      "nescsnowflake",
+      "nescsqlite",
+      "nmodel",
+      "sql",
+      "sqlite",
+      "sqlite2",
+      "sqlite3"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Navicat Premium",
+    "path" : "\/Applications\/Navicat Premium.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "io.github.netmonitor.NetMonitor",
+    "displayName" : "NetMonitor",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "NetMonitor",
+    "path" : "\/Applications\/NetMonitor.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.netease.163music",
+    "displayName" : "NeteaseMusic",
+    "documentExtensions" : [
+      "*",
+      "ape",
+      "flac",
+      "m4a",
+      "m4r",
+      "mp3",
+      "ncm",
+      "ogg",
+      "wav",
+      "wma"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "NeteaseMusic",
+    "path" : "\/Applications\/NeteaseMusic.app",
+    "systemCategory" : "public.app-category.music",
+    "urlSchemes" : [
+      "orpheus"
+    ]
+  },
+  {
+    "bundleID" : "md.obsidian",
+    "displayName" : "Obsidian",
+    "documentExtensions" : [
+      "*",
+      "pdf"
+    ],
+    "documentUTIs" : [
+      "md.obsidian.base",
+      "md.obsidian.canvas",
+      "net.daringfireball.markdown",
+      "public.audio",
+      "public.content",
+      "public.data",
+      "public.image",
+      "public.movie",
+      "public.text"
+    ],
+    "fileName" : "Obsidian",
+    "path" : "\/Applications\/Obsidian.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "obsidian"
+    ]
+  },
+  {
+    "bundleID" : "com.electron.ollama",
+    "displayName" : "Ollama",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Ollama",
+    "path" : "\/Applications\/Ollama.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "ollama"
+    ]
+  },
+  {
+    "bundleID" : "com.2X.Client.Mac",
+    "displayName" : "Parallels Client",
+    "documentExtensions" : [
+      "2xa",
+      "2xc",
+      "2xshortcut"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Parallels Client",
+    "path" : "\/Applications\/Parallels Client.app",
+    "systemCategory" : "public.app-category.business",
+    "urlSchemes" : [
+      "tuxclient"
+    ]
+  },
+  {
+    "bundleID" : "com.parallels.desktop.console",
+    "displayName" : "Parallels Desktop",
+    "documentExtensions" : [
+      "dmg",
+      "exe",
+      "img",
+      "iso",
+      "macvm",
+      "pvm",
+      "pvmp",
+      "pvmz",
+      "udif",
+      "vbox",
+      "vdi",
+      "vhd",
+      "vhdx",
+      "vmc",
+      "vmdk",
+      "vmwarevm",
+      "vmx",
+      "vpc6",
+      "vpc7",
+      "xml"
+    ],
+    "documentUTIs" : [
+      "com.apple.mount-point",
+      "com.microsoft.windows-executable",
+      "com.parallels.updater.download",
+      "com.parallels.vm.fdd",
+      "com.parallels.vm.iso",
+      "com.parallels.vm.macvmpackage",
+      "com.parallels.vm.vmconfig",
+      "com.parallels.vm.vmhdd",
+      "com.parallels.vm.vmmem",
+      "com.parallels.vm.vmpackage",
+      "com.parallels.vm.vmpackage.compressed",
+      "com.parallels.vm.vmpackage.packed",
+      "com.parallels.vm.vmsav",
+      "public.directory",
+      "public.volume"
+    ],
+    "fileName" : "Parallels Desktop",
+    "path" : "\/Applications\/Parallels Desktop.app",
+    "systemCategory" : "public.app-category.business",
+    "urlSchemes" : [
+      "http",
+      "https",
+      "pdfm",
+      "prli",
+      "prlnc",
+      "prlql",
+      "prlshare"
+    ]
+  },
+  {
+    "bundleID" : "com.initex.proxifier.v3.macos",
+    "displayName" : "Proxifier",
+    "documentExtensions" : [
+      "ppx"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Proxifier",
+    "path" : "\/Applications\/Proxifier.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.jinghaoshe.qspace.pro",
+    "displayName" : "QSpace Pro",
+    "documentExtensions" : [
+      "*"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "QSpace Pro",
+    "path" : "\/Applications\/QSpace Pro.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "db-je4hh4l646jwe0x",
+      "file",
+      "ftp",
+      "qsapi",
+      "sftp"
+    ]
+  },
+  {
+    "bundleID" : "com.quark.desktop",
+    "displayName" : "Quark",
+    "documentExtensions" : [
+      "markdown",
+      "md",
+      "mdown",
+      "torrent"
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.amazon.azw3",
+      "com.amazon.mobi",
+      "com.netscape.javascript-source",
+      "net.daringfireball.markdown",
+      "org.chromium.extension",
+      "org.chromium.shortcut",
+      "org.idpf.epub-container",
+      "org.ietf.mhtml",
+      "org.webmproject.webm",
+      "org.xiph.ogg-audio",
+      "org.xiph.ogv",
+      "public.html",
+      "public.ofd",
+      "public.text",
+      "public.xhtml"
+    ],
+    "fileName" : "Quark",
+    "path" : "\/Applications\/Quark.app",
+    "urlSchemes" : [
+      "file",
+      "http",
+      "https",
+      "magnet",
+      "qklink"
+    ]
+  },
+  {
+    "bundleID" : "ai.rovai.desktop",
+    "displayName" : "Rovai AI",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Rovai AI",
+    "path" : "\/Applications\/Rovai AI.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Safari",
+    "displayName" : "Safari",
+    "documentExtensions" : [
+      "avif",
+      "css",
+      "download",
+      "gif",
+      "heic",
+      "htm",
+      "html",
+      "ico",
+      "jhtml",
+      "jpeg",
+      "jpg",
+      "js",
+      "jxl",
+      "pdf",
+      "png",
+      "safariextz",
+      "shtml",
+      "svg",
+      "text",
+      "tif",
+      "tiff",
+      "txt",
+      "url",
+      "webarchive",
+      "webbookmark",
+      "webhistory",
+      "webloc",
+      "webp",
+      "xbl",
+      "xht",
+      "xhtm",
+      "xhtml",
+      "xml",
+      "xsl",
+      "xslt"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Safari",
+    "path" : "\/System\/Volumes\/Preboot\/Cryptexes\/App\/System\/Applications\/Safari.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "file",
+      "http",
+      "https",
+      "prefs",
+      "x-safari-https",
+      "x-webkit-app-launch"
+    ]
+  },
+  {
+    "bundleID" : "io.tabhop.TabHop",
+    "displayName" : "TabHop",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "TabHop",
+    "path" : "\/Applications\/TabHop.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "io.tailscale.ipn.macsys",
+    "displayName" : "Tailscale",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Tailscale",
+    "path" : "\/Applications\/Tailscale.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "io.tailscale.ipn.macsys",
+      "tailscale"
+    ]
+  },
+  {
+    "bundleID" : "com.tencent.meeting",
+    "displayName" : "TencentMeeting",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "TencentMeeting",
+    "path" : "\/Applications\/TencentMeeting.app",
+    "systemCategory" : "public.app-category.business",
+    "urlSchemes" : [
+      "wemeet",
+      "wemeet3",
+      "wwauth3rd3a24940e95296ca3",
+      "wwauth3rd3a82ac41e00d815d",
+      "wwauth3rd4806d2ddf553eb8b",
+      "wwauth3rdca2b0d866939bfde",
+      "wwauth3rdd5968e076e21ca07"
+    ]
+  },
+  {
+    "bundleID" : "net.tunnelblick.tunnelblick",
+    "displayName" : "Tunnelblick",
+    "documentExtensions" : [
+      "conf",
+      "ovpn",
+      "tblk",
+      "tblksetup"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Tunnelblick",
+    "path" : "\/Applications\/Tunnelblick.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.netease.uuremote",
+    "displayName" : "UURemote",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "UURemote",
+    "path" : "\/Applications\/UURemote.app",
+    "urlSchemes" : [
+      "uuremote"
+    ]
+  },
+  {
+    "bundleID" : "org.xquartz.X11",
+    "displayName" : "XQuartz",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "XQuartz",
+    "path" : "\/Applications\/Utilities\/XQuartz.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "org.idrix.VeraCrypt",
+    "displayName" : "VeraCrypt",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "org.idrix.veracrypt.hc"
+    ],
+    "fileName" : "VeraCrypt",
+    "path" : "\/Applications\/VeraCrypt.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.microsoft.VSCode",
+    "displayName" : "Code",
+    "documentExtensions" : [
+      "ascx",
+      "asp",
+      "aspx",
+      "bash",
+      "bash_login",
+      "bash_logout",
+      "bash_profile",
+      "bashrc",
+      "bat",
+      "bowerrc",
+      "c",
+      "c++",
+      "cc",
+      "cfg",
+      "cjs",
+      "clj",
+      "cljs",
+      "cljx",
+      "clojure",
+      "cls",
+      "cmake",
+      "cmd",
+      "code-workspace",
+      "coffee",
+      "config",
+      "containerfile",
+      "cpp",
+      "cs",
+      "cshtml",
+      "csproj",
+      "css",
+      "csv",
+      "csx",
+      "ctp",
+      "cxx",
+      "dart",
+      "diff",
+      "dockerfile",
+      "dot",
+      "dtd",
+      "editorconfig",
+      "edn",
+      "erb",
+      "eyaml",
+      "eyml",
+      "fs",
+      "fsi",
+      "fsscript",
+      "fsx",
+      "gemspec",
+      "gitattributes",
+      "gitconfig",
+      "gitignore",
+      "go",
+      "gradle",
+      "groovy",
+      "h",
+      "h++",
+      "handlebars",
+      "hbs",
+      "hh",
+      "hpp",
+      "htm",
+      "html",
+      "hxx",
+      "ini",
+      "ipynb",
+      "jade",
+      "jav",
+      "java",
+      "js",
+      "jscsrc",
+      "jshintrc",
+      "jshtm",
+      "json",
+      "jsp",
+      "jsx",
+      "less",
+      "lock",
+      "log",
+      "lua",
+      "m",
+      "makefile",
+      "markdown",
+      "md",
+      "mdoc",
+      "mdown",
+      "mdtext",
+      "mdtxt",
+      "mdwn",
+      "mjs",
+      "mk",
+      "mkd",
+      "mkdn",
+      "ml",
+      "mli",
+      "mm",
+      "php",
+      "phtml",
+      "pl",
+      "pl6",
+      "plist",
+      "pm",
+      "pm6",
+      "pod",
+      "pp",
+      "profile",
+      "properties",
+      "ps1",
+      "psd1",
+      "psgi",
+      "psm1",
+      "pug",
+      "py",
+      "pyi",
+      "r",
+      "rb",
+      "rhistory",
+      "rprofile",
+      "rs",
+      "rst",
+      "rt",
+      "sass",
+      "scss",
+      "sh",
+      "shtml",
+      "sql",
+      "svg",
+      "swift",
+      "t",
+      "tex",
+      "toml",
+      "ts",
+      "tsx",
+      "txt",
+      "vb",
+      "vue",
+      "wxi",
+      "wxl",
+      "wxs",
+      "xaml",
+      "xcodeproj",
+      "xcworkspace",
+      "xhtml",
+      "xml",
+      "yaml",
+      "yml",
+      "zlogin",
+      "zlogout",
+      "zprofile",
+      "zsh",
+      "zshenv",
+      "zshrc"
+    ],
+    "documentUTIs" : [
+      "public.folder"
+    ],
+    "fileName" : "Visual Studio Code",
+    "path" : "\/Applications\/Visual Studio Code.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "vscode"
+    ]
+  },
+  {
+    "bundleID" : "com.watchdata.WDTokenHost",
+    "displayName" : "WDTokenHost",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "WDTokenHost",
+    "path" : "\/Applications\/WDTokenHost.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.tencent.xinWeChat",
+    "displayName" : "WeChat",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "WeChat",
+    "path" : "\/Applications\/WeChat.app",
+    "systemCategory" : "public.app-category.social-networking",
+    "urlSchemes" : [
+      "wechat",
+      "weixin",
+      "xweixin"
+    ]
+  },
+  {
+    "bundleID" : "com.github.fzlzjerry.wechatantirecall",
+    "displayName" : "微信防撤回",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "WeChatAntiRecall",
+    "path" : "\/Applications\/WeChatAntiRecall.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.dt.Xcode",
+    "displayName" : "Xcode",
+    "documentExtensions" : [
+      "gpx",
+      "swiftpm"
+    ],
+    "documentUTIs" : [
+      "com.apple.applescript.text",
+      "com.apple.arkit.referenceobject",
+      "com.apple.arobject",
+      "com.apple.binary-property-list",
+      "com.apple.clips-source",
+      "com.apple.coreai.aimodel",
+      "com.apple.coreai.aimodelc",
+      "com.apple.coreai.perfreport",
+      "com.apple.coreml.mlarchive",
+      "com.apple.coreml.mlmodelc",
+      "com.apple.coreml.mlmodelkey",
+      "com.apple.coreml.mlpackage",
+      "com.apple.coreml.mlperfreport",
+      "com.apple.coreml.model",
+      "com.apple.crashreport",
+      "com.apple.documentation.doccarchive",
+      "com.apple.documentation.guide",
+      "com.apple.documentation.tutorial",
+      "com.apple.dt.bundle.unit-test.xctest",
+      "com.apple.dt.document.apns",
+      "com.apple.dt.document.ascii-property-list",
+      "com.apple.dt.document.scheme",
+      "com.apple.dt.document.script-suite-property-list",
+      "com.apple.dt.document.script-terminology-property-list",
+      "com.apple.dt.document.simplefilescontainer",
+      "com.apple.dt.document.snapshot",
+      "com.apple.dt.document.toolchain",
+      "com.apple.dt.document.workspace",
+      "com.apple.dt.document.xccrashpoint",
+      "com.apple.dt.document.xcdiskwritelog",
+      "com.apple.dt.document.xcdiskwritepoint",
+      "com.apple.dt.document.xcfeedbackpoint",
+      "com.apple.dt.document.xchanglog",
+      "com.apple.dt.document.xchangpoint",
+      "com.apple.dt.document.xclaunchlog",
+      "com.apple.dt.document.xclaunchpoint",
+      "com.apple.dt.document.xcmetricsdata",
+      "com.apple.dt.document.xcprocessorusagelog",
+      "com.apple.dt.document.xcprocessorusagepoint",
+      "com.apple.dt.dvt.plug-in",
+      "com.apple.dt.ide.debughierarchycontenttype",
+      "com.apple.dt.ide.memorygraphdebuggercontenttype",
+      "com.apple.dt.ide.plug-in",
+      "com.apple.dt.interfacebuilder.document.storyboard",
+      "com.apple.dt.interfacebuilder.document.storyboard.package",
+      "com.apple.dt.messages-sticker-pack",
+      "com.apple.dt.playground",
+      "com.apple.dt.playgroundpage",
+      "com.apple.dt.storekit",
+      "com.apple.dt.storekitbundle",
+      "com.apple.dt.xcode.settings-bundle",
+      "com.apple.dt.xctestplancontenttype",
+      "com.apple.dt.xctestproductscontenttype",
+      "com.apple.dt.xctestruncontenttype",
+      "com.apple.fmadapter",
+      "com.apple.gputools.gputrace",
+      "com.apple.gputools.gtdbg",
+      "com.apple.iig-source",
+      "com.apple.instruments.package-definition",
+      "com.apple.interfacebuilder.document",
+      "com.apple.interfacebuilder.document.cocoa",
+      "com.apple.iphone.ipsw",
+      "com.apple.iphone.mobileprovision",
+      "com.apple.lsr-image",
+      "com.apple.metal",
+      "com.apple.mobileprovision",
+      "com.apple.mps.graph.package",
+      "com.apple.mtl.package",
+      "com.apple.property-list",
+      "com.apple.provisionprofile",
+      "com.apple.rez-source",
+      "com.apple.rtfd",
+      "com.apple.scenekit.particlesystem",
+      "com.apple.scenekit.scene",
+      "com.apple.scenekit.scene.zip",
+      "com.apple.scripting-definition",
+      "com.apple.sirikit.intentdefinition",
+      "com.apple.spritekit.serialized",
+      "com.apple.swiftpm",
+      "com.apple.symbol-export",
+      "com.apple.text-based-dylib",
+      "com.apple.tightbeam-source",
+      "com.apple.xcframework",
+      "com.apple.xcode.apinotes",
+      "com.apple.xcode.app-privacy-property-list",
+      "com.apple.xcode.appdata",
+      "com.apple.xcode.archive",
+      "com.apple.xcode.buildmetrics",
+      "com.apple.xcode.code-requirement-property-list",
+      "com.apple.xcode.configsettings",
+      "com.apple.xcode.dsym",
+      "com.apple.xcode.entitlements-property-list",
+      "com.apple.xcode.model.data",
+      "com.apple.xcode.model.data-mapping",
+      "com.apple.xcode.model.data-version",
+      "com.apple.xcode.mom",
+      "com.apple.xcode.plugin",
+      "com.apple.xcode.plugindata",
+      "com.apple.xcode.plugindata.compiled",
+      "com.apple.xcode.project",
+      "com.apple.xcode.projectdata",
+      "com.apple.xcode.resultbundle",
+      "com.apple.xcode.strings-dictionary",
+      "com.apple.xcode.strings-text",
+      "com.apple.xcode.usersettings",
+      "com.apple.xcode.xcfilelist",
+      "com.apple.xcode.xcloc",
+      "com.apple.xcode.xcstrings",
+      "com.apple.xml-property-list",
+      "com.pixar.universal-scene-description",
+      "com.pixar.universal-scene-description-mobile",
+      "com.pixar.usd.ascii",
+      "com.pixar.usd.crate",
+      "com.topografix.gpx",
+      "net.daringfireball.markdown",
+      "org.khronos.glsl-source",
+      "org.khronos.glsl.fragment-shader",
+      "org.khronos.glsl.geometry-shader",
+      "org.khronos.glsl.tess-control-shader",
+      "org.khronos.glsl.tess-evaluation-shader",
+      "org.khronos.glsl.vertex-shader",
+      "org.oasis-open.xliff",
+      "public.assembly-source",
+      "public.bash-script",
+      "public.c-header",
+      "public.c-plus-plus-header",
+      "public.c-plus-plus-source",
+      "public.c-source",
+      "public.csh-script",
+      "public.data",
+      "public.geojson",
+      "public.geometry-definition-format",
+      "public.json",
+      "public.ksh-script",
+      "public.make-source",
+      "public.mig-source",
+      "public.module-map",
+      "public.nasm-assembly-source",
+      "public.objective-c-plus-plus-source",
+      "public.objective-c-source",
+      "public.opencl-source",
+      "public.perl-script",
+      "public.php-script",
+      "public.polygon-file-format",
+      "public.precompiled-c-header",
+      "public.precompiled-c-plus-plus-header",
+      "public.python-script",
+      "public.rtf",
+      "public.ruby-script",
+      "public.script",
+      "public.shell-script",
+      "public.source-code",
+      "public.standard-tesselated-geometry-format",
+      "public.swift-source",
+      "public.tcsh-script",
+      "public.text",
+      "public.xml",
+      "public.yaml",
+      "public.zsh-script"
+    ],
+    "fileName" : "Xcode",
+    "path" : "\/Applications\/Xcode.app",
+    "systemCategory" : "public.app-category.developer-tools",
+    "urlSchemes" : [
+      "apple-reference-documentation",
+      "doc",
+      "interface-builder",
+      "x-xcode-documentation",
+      "xcdevice",
+      "xcdoc",
+      "xcode"
+    ]
+  },
+  {
+    "bundleID" : "com.kkrainbow.easytier",
+    "displayName" : "easytier-gui",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "easytier-gui",
+    "path" : "\/Applications\/easytier-gui.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "cn.i4Tools.mac",
+    "displayName" : "i4Tools",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "i4Tools",
+    "path" : "\/Applications\/i4Tools.app",
+    "urlSchemes" : [
+      "i4",
+      "pci4tools"
+    ]
+  },
+  {
+    "bundleID" : "com.googlecode.iterm2",
+    "displayName" : "iTerm2",
+    "documentExtensions" : [
+      "command",
+      "csh",
+      "it2triggers",
+      "iterm2arrangement",
+      "iterm2passwords",
+      "itermcolors",
+      "itermscript",
+      "itermtab",
+      "itr",
+      "its",
+      "pl",
+      "sh",
+      "tool",
+      "zsh"
+    ],
+    "documentUTIs" : [
+      "public.data",
+      "public.folder",
+      "public.html",
+      "public.unix-executable"
+    ],
+    "fileName" : "iTerm",
+    "path" : "\/Applications\/iTerm.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "ftp",
+      "gemini",
+      "gopher",
+      "http",
+      "https",
+      "iterm2",
+      "mailto",
+      "news",
+      "nntp",
+      "ssh",
+      "telnet",
+      "titan",
+      "wais",
+      "whois",
+      "x-man-page"
+    ]
+  },
+  {
+    "bundleID" : "com.yetone.magpie",
+    "displayName" : "magpie",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "magpie",
+    "path" : "\/Applications\/magpie.app",
+    "urlSchemes" : [
+      "magpie"
+    ]
+  },
+  {
+    "bundleID" : "com.kingsoft.wpsoffice.mac",
+    "displayName" : "wpsoffice",
+    "documentExtensions" : [
+      "7z",
+      "csv",
+      "doc",
+      "docm",
+      "docx",
+      "dot",
+      "dotm",
+      "dotx",
+      "dps",
+      "dpt",
+      "elnk",
+      "eml",
+      "et",
+      "ett",
+      "flnk",
+      "htm",
+      "html",
+      "mht",
+      "mhtm",
+      "mhtml",
+      "msg",
+      "pdf",
+      "plnk",
+      "pot",
+      "potm",
+      "potx",
+      "pps",
+      "ppsm",
+      "ppsx",
+      "ppt",
+      "pptm",
+      "pptx",
+      "prn",
+      "rar",
+      "rtf",
+      "txt",
+      "wlnk",
+      "wps",
+      "wpt",
+      "xhtml",
+      "xls",
+      "xlsm",
+      "xlsx",
+      "xlt",
+      "xltm",
+      "xltx",
+      "xml",
+      "ylnk",
+      "zip"
+    ],
+    "documentUTIs" : [
+      "cn.wps.docm.text",
+      "cn.wps.docx.text",
+      "cn.wps.dotm.text",
+      "cn.wps.dotx.text",
+      "cn.wps.securitydoc.elnk",
+      "cn.wps.securitydoc.flnk",
+      "cn.wps.securitydoc.plnk",
+      "cn.wps.securitydoc.wlnk",
+      "cn.wps.securitydoc.ylnk",
+      "cn.wps.text",
+      "cn.wps.wpt.text",
+      "com.adobe.pdf",
+      "com.apple.mail.email",
+      "com.microsoft.excel.openxmlformats.spreadsheetml.sheet",
+      "com.microsoft.excel.openxmlformats.spreadsheetml.sheet.macroenabled",
+      "com.microsoft.excel.openxmlformats.spreadsheetml.template",
+      "com.microsoft.excel.openxmlformats.spreadsheetml.template.macroenabled",
+      "com.microsoft.excel.space-separated-values-text",
+      "com.microsoft.excel.xls",
+      "com.microsoft.excel.xls.biff2",
+      "com.microsoft.excel.xls.biff4",
+      "com.microsoft.excel.xls.biff5",
+      "com.microsoft.excel.xls.stationery.biff3",
+      "com.microsoft.excel.xls.stationery.biff5",
+      "com.microsoft.excel.xlt",
+      "com.microsoft.powerpoint.openxmlformats.presentationml.presentation",
+      "com.microsoft.powerpoint.openxmlformats.presentationml.presentation.macroenabled",
+      "com.microsoft.powerpoint.openxmlformats.presentationml.slideshow",
+      "com.microsoft.powerpoint.openxmlformats.presentationml.slideshow.macroenabled",
+      "com.microsoft.powerpoint.openxmlformats.presentationml.template",
+      "com.microsoft.powerpoint.openxmlformats.presentationml.template.macroenabled",
+      "com.microsoft.powerpoint.pot",
+      "com.microsoft.powerpoint.pps",
+      "com.microsoft.powerpoint.ppt",
+      "com.microsoft.word.doc",
+      "com.microsoft.word.dot",
+      "com.microsoft.word.mhtml",
+      "com.pkware.zip-archive",
+      "com.rarlab.rar-archive",
+      "org.7-zip.7-zip-archive",
+      "org.opendpsformats.presentation",
+      "org.opendptformats.presentation",
+      "org.openwpsformat.spreadsheetml.sheet",
+      "org.openwpsformat.wordprocessing.document",
+      "org.openwpsformats.spreadsheetml.template",
+      "org.openwptformat.wordprocessing.document",
+      "org.openxmlformats.presentationml.presentation",
+      "org.openxmlformats.presentationml.presentation.macroenabled",
+      "org.openxmlformats.presentationml.slideshow",
+      "org.openxmlformats.presentationml.slideshow.macroenabled",
+      "org.openxmlformats.presentationml.template",
+      "org.openxmlformats.presentationml.template.macroenabled",
+      "org.openxmlformats.spreadsheetml.sheet",
+      "org.openxmlformats.spreadsheetml.sheet.macroenabled",
+      "org.openxmlformats.spreadsheetml.template",
+      "org.openxmlformats.spreadsheetml.template.macroenabled",
+      "org.openxmlformats.wordprocessingml.document",
+      "org.openxmlformats.wordprocessingml.document.macroenabled",
+      "org.openxmlformats.wordprocessingml.template",
+      "org.openxmlformats.wordprocessingml.template.macroenabled",
+      "public.comma-separated-values-text",
+      "public.ofd",
+      "public.rtf",
+      "public.xml"
+    ],
+    "fileName" : "wpsoffice",
+    "path" : "\/Applications\/wpsoffice.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "ksoapp",
+      "ksodoccenter",
+      "ksoet",
+      "ksopdf",
+      "ksoqing",
+      "ksowpp",
+      "ksowps",
+      "ksowpscloudsvr"
+    ]
+  },
+  {
+    "bundleID" : "com.bot.pc.doubao.browser",
+    "displayName" : "Doubao Browser",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.compuserve.gif",
+      "com.netscape.javascript-source",
+      "org.chromium.extension",
+      "org.chromium.shortcut",
+      "org.ietf.mhtml",
+      "org.webmproject.webm",
+      "org.webmproject.webp",
+      "org.xiph.ogg-audio",
+      "org.xiph.ogv",
+      "public.avif",
+      "public.html",
+      "public.jpeg",
+      "public.png",
+      "public.svg-image",
+      "public.text",
+      "public.xhtml"
+    ],
+    "fileName" : "豆包浏览器",
+    "path" : "\/Applications\/Doubao.app\/Contents\/Helpers\/Doubao Browser.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "doubaobrowser",
+      "file",
+      "http",
+      "https"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.AppStore",
+    "displayName" : "App Store",
+    "documentExtensions" : [
+      "appdownload"
+    ],
+    "documentUTIs" : [
+      "com.apple.appstore.appdownload",
+      "com.apple.package",
+      "public.data"
+    ],
+    "fileName" : "App Store",
+    "path" : "\/System\/Applications\/App Store.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "itms-apps",
+      "itms-appss",
+      "macappstore",
+      "macappstores"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.apps.launcher",
+    "displayName" : "Apps",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Apps",
+    "path" : "\/System\/Applications\/Apps.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Automator",
+    "displayName" : "Automator",
+    "documentExtensions" : [
+      "action",
+      "app",
+      "caction",
+      "definition",
+      "workflow"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Automator",
+    "path" : "\/System\/Applications\/Automator.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.iBooksX",
+    "displayName" : "Books",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.apple.coreaudio-format",
+      "com.apple.ibooks",
+      "com.apple.ibooks-container",
+      "com.apple.ibooks-folder",
+      "com.apple.ibooks.epub",
+      "com.apple.m4a-audio",
+      "com.apple.protected-mpeg-4-audio",
+      "com.apple.protected-mpeg-4-audio-b",
+      "com.audible.aa-audiobook",
+      "com.audible.aax-audiobook",
+      "com.digidesign.sd2-audio",
+      "com.microsoft.waveform-audio",
+      "org.idpf.epub-container",
+      "org.idpf.epub-folder",
+      "public.aac-audio",
+      "public.ac3-audio",
+      "public.aifc-audio",
+      "public.aiff-audio",
+      "public.au-audio",
+      "public.folder",
+      "public.mp3",
+      "public.mpeg-4",
+      "public.mpeg-4-audio"
+    ],
+    "fileName" : "Books",
+    "path" : "\/System\/Applications\/Books.app",
+    "systemCategory" : "public.app-category.books",
+    "urlSchemes" : [
+      "ibooks",
+      "itms-books",
+      "itms-bookss"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.calculator",
+    "displayName" : "Calculator",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Calculator",
+    "path" : "\/System\/Applications\/Calculator.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.iCal",
+    "displayName" : "Calendar",
+    "documentExtensions" : [
+      "aplmodel",
+      "icbu",
+      "ics",
+      "vcs"
+    ],
+    "documentUTIs" : [
+      "com.apple.ical.ics",
+      "com.apple.ical.vcs"
+    ],
+    "fileName" : "Calendar",
+    "path" : "\/System\/Applications\/Calendar.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "ical",
+      "webcal"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Chess",
+    "displayName" : "Chess",
+    "documentExtensions" : [
+      "game",
+      "pgn"
+    ],
+    "documentUTIs" : [
+      "com.apple.chess.game",
+      "com.apple.chess.pgn"
+    ],
+    "fileName" : "Chess",
+    "path" : "\/System\/Applications\/Chess.app",
+    "systemCategory" : "public.app-category.board-games",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.clock",
+    "displayName" : "Clock",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Clock",
+    "path" : "\/System\/Applications\/Clock.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.AddressBook",
+    "displayName" : "Contacts",
+    "documentExtensions" : [
+      "abbu",
+      "abcdg",
+      "abcdp",
+      "ldi",
+      "ldif",
+      "persistentcardmodel"
+    ],
+    "documentUTIs" : [
+      "public.vcard"
+    ],
+    "fileName" : "Contacts",
+    "path" : "\/System\/Applications\/Contacts.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "addressbook",
+      "contacts-sensitive"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Dictionary",
+    "displayName" : "Dictionary",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Dictionary",
+    "path" : "\/System\/Applications\/Dictionary.app",
+    "systemCategory" : "public.app-category.reference",
+    "urlSchemes" : [
+      "dict",
+      "x-dictionary"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.FaceTime",
+    "displayName" : "FaceTime",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "FaceTime",
+    "path" : "\/System\/Applications\/FaceTime.app",
+    "systemCategory" : "public.app-category.social-networking",
+    "urlSchemes" : [
+      "facetime",
+      "facetime-group",
+      "facetime-open-link",
+      "system-call-controls"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.findmy",
+    "displayName" : "FindMy",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "FindMy",
+    "path" : "\/System\/Applications\/FindMy.app",
+    "urlSchemes" : [
+      "findmy",
+      "findmyfriends",
+      "fmf1",
+      "fmip1",
+      "grenada"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.FontBook",
+    "displayName" : "Font Book",
+    "documentExtensions" : [
+      "cfr",
+      "dfont",
+      "otc",
+      "otf",
+      "sfont",
+      "ttc",
+      "ttf"
+    ],
+    "documentUTIs" : [
+      "com.adobe.postscript-lwfn​-font",
+      "com.apple.cfr-font",
+      "com.apple.font-suitcase",
+      "com.apple.truetype-datafork-suitcase-font",
+      "public.opentype-collection-font",
+      "public.opentype-font",
+      "public.truetype-collection-font",
+      "public.truetype-font"
+    ],
+    "fileName" : "Font Book",
+    "path" : "\/System\/Applications\/Font Book.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "fontbook"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.freeform",
+    "displayName" : "Freeform",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Freeform",
+    "path" : "\/System\/Applications\/Freeform.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "freeform"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.games",
+    "displayName" : "Games",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Games",
+    "path" : "\/System\/Applications\/Games.app",
+    "systemCategory" : "public.app-category.games",
+    "urlSchemes" : [
+      "game-overlay-ui",
+      "games"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Home",
+    "displayName" : "Home",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Home",
+    "path" : "\/System\/Applications\/Home.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Image_Capture",
+    "displayName" : "Image Capture",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Image Capture",
+    "path" : "\/System\/Applications\/Image Capture.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.GenerativePlaygroundApp",
+    "displayName" : "Image Playground",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "public.image"
+    ],
+    "fileName" : "Image Playground",
+    "path" : "\/System\/Applications\/Image Playground.app",
+    "systemCategory" : "public.app-category.entertainment",
+    "urlSchemes" : [
+      "imageplayground.open"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.journal",
+    "displayName" : "Journal",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.journal.archive.document"
+    ],
+    "fileName" : "Journal",
+    "path" : "\/System\/Applications\/Journal.app",
+    "systemCategory" : "public.app-category.healthcare-fitness",
+    "urlSchemes" : [
+      "moments"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.mail",
+    "displayName" : "Mail",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.mail.email",
+      "com.apple.mail.emlx",
+      "com.apple.mail.emlx.part",
+      "com.apple.mail.ewsmbox",
+      "com.apple.mail.imapmbox",
+      "com.apple.mail.mbox",
+      "public.item"
+    ],
+    "fileName" : "Mail",
+    "path" : "\/System\/Applications\/Mail.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "mail-pref-pane",
+      "mailto",
+      "message"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Maps",
+    "displayName" : "Maps",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.maps.navtracefile"
+    ],
+    "fileName" : "Maps",
+    "path" : "\/System\/Applications\/Maps.app",
+    "systemCategory" : "public.app-category.travel",
+    "urlSchemes" : [
+      "map",
+      "mapitem",
+      "maps",
+      "x-maps-ac-auth",
+      "x-maps-bulletin",
+      "x-maps-mapitemhandles",
+      "x-maps-punchinhint"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.MobileSMS",
+    "displayName" : "Messages",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "public.audiovisual-content",
+      "public.image",
+      "public.utf8-plain-text"
+    ],
+    "fileName" : "Messages",
+    "path" : "\/System\/Applications\/Messages.app",
+    "systemCategory" : "public.app-category.social-networking",
+    "urlSchemes" : [
+      "ichat",
+      "im",
+      "imessage",
+      "itms-messages",
+      "itms-messagess",
+      "messages",
+      "sms",
+      "sms-private"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.exposelauncher",
+    "displayName" : "Mission Control",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Mission Control",
+    "path" : "\/System\/Applications\/Mission Control.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Music",
+    "displayName" : "Music",
+    "documentExtensions" : [
+      "musicdb",
+      "musiclibrary"
+    ],
+    "documentUTIs" : [
+      "com.apple.itunes.db",
+      "com.apple.m4a-audio",
+      "com.apple.music.cdda",
+      "com.apple.music.database",
+      "com.apple.music.itlp",
+      "com.apple.music.library",
+      "com.apple.music.m3u-playlist",
+      "com.apple.music.mp2",
+      "com.apple.music.pls-playlist",
+      "com.apple.music.rmp-playlist",
+      "com.apple.music.visual",
+      "com.apple.protected-mpeg-4-audio",
+      "com.microsoft.waveform-audio",
+      "public.aifc-audio",
+      "public.aiff-audio",
+      "public.m3u-playlist",
+      "public.mp2",
+      "public.mp3",
+      "public.mpeg",
+      "public.mpeg-4-audio",
+      "public.pls-playlist"
+    ],
+    "fileName" : "Music",
+    "path" : "\/System\/Applications\/Music.app",
+    "systemCategory" : "public.app-category.music",
+    "urlSchemes" : [
+      "daap",
+      "itals",
+      "italss",
+      "itls",
+      "itlss",
+      "itms",
+      "itmss",
+      "itsradio",
+      "itunes",
+      "itunesradio",
+      "music",
+      "musics"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.news",
+    "displayName" : "News",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "News",
+    "path" : "\/System\/Applications\/News.app",
+    "systemCategory" : "public.app-category.news",
+    "urlSchemes" : [
+      "applenews",
+      "applenewss"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Notes",
+    "displayName" : "Notes",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.notes.airdrop.document",
+      "com.apple.notes.archive",
+      "com.apple.notes.note",
+      "com.apple.rtfd",
+      "com.apple.stickies.appexport",
+      "com.evernote.enex",
+      "public.data",
+      "public.directory",
+      "public.html",
+      "public.rtf",
+      "public.text"
+    ],
+    "fileName" : "Notes",
+    "path" : "\/System\/Applications\/Notes.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "applenotes",
+      "notes"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Passwords",
+    "displayName" : "Passwords",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Passwords",
+    "path" : "\/System\/Applications\/Passwords.app",
+    "urlSchemes" : [
+      "apple-otpauth",
+      "apple-otpauth-migration",
+      "otpauth",
+      "otpauth-migration"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.mobilephone",
+    "displayName" : "Phone",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Phone",
+    "path" : "\/System\/Applications\/Phone.app",
+    "urlSchemes" : [
+      "facetime-audio",
+      "phoneapp",
+      "tel",
+      "tel-phoneapp",
+      "telephony",
+      "vmshow"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.PhotoBooth",
+    "displayName" : "Photo Booth",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.photo-booth-library"
+    ],
+    "fileName" : "Photo Booth",
+    "path" : "\/System\/Applications\/Photo Booth.app",
+    "systemCategory" : "public.app-category.entertainment",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Photos",
+    "displayName" : "Photos",
+    "documentExtensions" : [
+      "*",
+      "aae",
+      "aplibrary",
+      "migratedaplibrary",
+      "migratedphotolibrary",
+      "photolibrary",
+      "photosasset",
+      "photoslibrary",
+      "pvt",
+      "slm",
+      "xmp"
+    ],
+    "documentUTIs" : [
+      "com.apple.aperture.library",
+      "com.apple.migratedaplibrary",
+      "com.apple.migratedphotolibrary",
+      "com.apple.photo.library",
+      "com.apple.photos.asset-bundle",
+      "com.apple.photos.library",
+      "com.apple.private.live-photo-bundle"
+    ],
+    "fileName" : "Photos",
+    "path" : "\/System\/Applications\/Photos.app",
+    "systemCategory" : "public.app-category.photography",
+    "urlSchemes" : [
+      "cloudphoto",
+      "photos",
+      "photos-navigation"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.podcasts",
+    "displayName" : "Podcasts",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Podcasts",
+    "path" : "\/System\/Applications\/Podcasts.app",
+    "systemCategory" : "",
+    "urlSchemes" : [
+      "itms-podcasts",
+      "pcast",
+      "podcast",
+      "podcasts"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Preview",
+    "displayName" : "Preview",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.adobe.illustrator.ai-image",
+      "com.adobe.pdf",
+      "com.adobe.photoshop-image",
+      "com.apple.application-bundle",
+      "com.apple.icns",
+      "com.apple.localized-pdf-bundle",
+      "com.apple.macpaint-image",
+      "com.apple.package",
+      "com.apple.pdf-printer-settings",
+      "com.apple.pict",
+      "com.apple.rjpeg",
+      "com.compuserve.gif",
+      "com.google.webp",
+      "com.ilm.openexr-image",
+      "com.kodak.flashpix-image",
+      "com.microsoft.bmp",
+      "com.microsoft.dds",
+      "com.microsoft.ico",
+      "com.pixar.universal-scene-description",
+      "com.pixar.universal-scene-description-mobile",
+      "com.sgi.sgi-image",
+      "com.truevision.tga-image",
+      "io.aswf.materialx",
+      "org.khronos.astc",
+      "org.khronos.glb",
+      "org.khronos.gltf",
+      "org.khronos.ktx",
+      "org.webmproject.webp",
+      "public.3d-content",
+      "public.alembic",
+      "public.avci",
+      "public.avcs",
+      "public.avif",
+      "public.camera-raw-image",
+      "public.fax",
+      "public.folder",
+      "public.geometry-definition-format",
+      "public.heic",
+      "public.heics",
+      "public.heif",
+      "public.heifs",
+      "public.jpeg",
+      "public.jpeg-2000",
+      "public.jpeg-xl",
+      "public.mpo-image",
+      "public.ofd",
+      "public.pbm",
+      "public.png",
+      "public.polygon-file-format",
+      "public.pvr",
+      "public.radiance",
+      "public.standard-tesselated-geometry-format",
+      "public.tiff",
+      "public.xbitmap-image"
+    ],
+    "fileName" : "Preview",
+    "path" : "\/System\/Applications\/Preview.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.QuickTimePlayerX",
+    "displayName" : "QuickTime Player",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.avurlasset-content",
+      "com.apple.coreaudio-format",
+      "com.apple.m4v-video",
+      "com.apple.mediaextension-content",
+      "com.apple.photos.apple-adjustment-envelope",
+      "com.apple.photos.slow-motion-video-sidecar",
+      "com.apple.protected-mpeg-4-audio",
+      "com.apple.protected-mpeg-4-video",
+      "com.apple.quicktime-audio",
+      "com.apple.quicktime-movie",
+      "com.apple.quicktimeplayerx-composition",
+      "com.apple.quicktimeplayerx-composition-bundle",
+      "com.digidesign.sd2-audio",
+      "com.microsoft.waveform-audio",
+      "org.3gpp.adaptive-multi-rate-audio",
+      "public.3gpp",
+      "public.3gpp2",
+      "public.aifc-audio",
+      "public.aiff-audio",
+      "public.au-audio",
+      "public.audio",
+      "public.audiovisual-content",
+      "public.avchd-collection",
+      "public.avchd-content",
+      "public.avi",
+      "public.camera-raw-image",
+      "public.dv-movie",
+      "public.flc-animation",
+      "public.folder",
+      "public.heif",
+      "public.jpeg",
+      "public.movie",
+      "public.mp3",
+      "public.mpeg",
+      "public.mpeg-2-video",
+      "public.mpeg-4",
+      "public.mpeg-4-audio",
+      "public.png",
+      "public.tiff",
+      "public.ulaw-audio"
+    ],
+    "fileName" : "QuickTime Player",
+    "path" : "\/System\/Applications\/QuickTime Player.app",
+    "systemCategory" : "public.app-category.video",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.reminders",
+    "displayName" : "Reminders",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.reminders.list"
+    ],
+    "fileName" : "Reminders",
+    "path" : "\/System\/Applications\/Reminders.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+      "x-apple-reminderkit"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.shortcuts",
+    "displayName" : "Shortcuts",
+    "documentExtensions" : [
+      "app",
+      "workflow"
+    ],
+    "documentUTIs" : [
+      "com.apple.shortcut",
+      "com.apple.shortcuts.workflow-file"
+    ],
+    "fileName" : "Shortcuts",
+    "path" : "\/System\/Applications\/Shortcuts.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "shortcuts",
+      "shortcuts-production",
+      "workflow"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.siri.launcher",
+    "displayName" : "Siri",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Siri",
+    "path" : "\/System\/Applications\/Siri.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Stickies",
+    "displayName" : "Stickies",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Stickies",
+    "path" : "\/System\/Applications\/Stickies.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.stocks",
+    "displayName" : "Stocks",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Stocks",
+    "path" : "\/System\/Applications\/Stocks.app",
+    "systemCategory" : "",
+    "urlSchemes" : [
+      "stocks"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.systempreferences",
+    "displayName" : "System Settings",
+    "documentExtensions" : [
+      "internetconnect",
+      "networkconnect",
+      "prefpane",
+      "saver",
+      "sysprefex"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "System Settings",
+    "path" : "\/System\/Applications\/System Settings.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "x-apple.systempreferences"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.TV",
+    "displayName" : "TV",
+    "documentExtensions" : [
+      "movpkg",
+      "tvdb",
+      "tvlibrary",
+      "videoslibrary"
+    ],
+    "documentUTIs" : [
+      "com.apple.m4v-video",
+      "com.apple.protected-mpeg-4-video",
+      "com.apple.quicktime-movie",
+      "com.apple.tv.database",
+      "com.apple.tv.ite",
+      "com.apple.tv.library",
+      "com.apple.tv.movpkg",
+      "public.mpeg"
+    ],
+    "fileName" : "TV",
+    "path" : "\/System\/Applications\/TV.app",
+    "systemCategory" : "public.app-category.video",
+    "urlSchemes" : [
+      "com.apple.tv",
+      "com.apple.watchlist",
+      "daap",
+      "itls",
+      "itlss",
+      "itvls",
+      "itvlss",
+      "videos"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.TextEdit",
+    "displayName" : "TextEdit",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.rtfd",
+      "com.apple.traditional-mac-plain-text",
+      "com.apple.webarchive",
+      "com.microsoft.word.doc",
+      "com.microsoft.word.wordml",
+      "org.oasis-open.opendocument.text",
+      "org.oasis-open.opendocument.text-template",
+      "org.openoffice.text",
+      "org.openoffice.text-template",
+      "org.openxmlformats.wordprocessingml.document",
+      "public.data",
+      "public.html",
+      "public.plain-text",
+      "public.rtf",
+      "public.text"
+    ],
+    "fileName" : "TextEdit",
+    "path" : "\/System\/Applications\/TextEdit.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.backup.launcher",
+    "displayName" : "Time Machine",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Time Machine",
+    "path" : "\/System\/Applications\/Time Machine.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.helpviewer",
+    "displayName" : "Tips",
+    "documentExtensions" : [
+      "help"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Tips",
+    "path" : "\/System\/Applications\/Tips.app",
+    "systemCategory" : "public.app-category.education",
+    "urlSchemes" : [
+      "help",
+      "x-apple-tips"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.ActivityMonitor",
+    "displayName" : "Activity Monitor",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Activity Monitor",
+    "path" : "\/System\/Applications\/Utilities\/Activity Monitor.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.airport.airportutility",
+    "displayName" : "AirPort Utility",
+    "documentExtensions" : [
+      "basebinary"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "AirPort Utility",
+    "path" : "\/System\/Applications\/Utilities\/AirPort Utility.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "apconfig",
+      "apupdate"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.audio.AudioMIDISetup",
+    "displayName" : "Audio MIDI Setup",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Audio MIDI Setup",
+    "path" : "\/System\/Applications\/Utilities\/Audio MIDI Setup.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.BluetoothFileExchange",
+    "displayName" : "Bluetooth File Exchange",
+    "documentExtensions" : [
+      "*"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Bluetooth File Exchange",
+    "path" : "\/System\/Applications\/Utilities\/Bluetooth File Exchange.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.bootcampassistant",
+    "displayName" : "Boot Camp Assistant",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Boot Camp Assistant",
+    "path" : "\/System\/Applications\/Utilities\/Boot Camp Assistant.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.ColorSyncUtility",
+    "displayName" : "ColorSync Utility",
+    "documentExtensions" : [
+      "bmp",
+      "cmm",
+      "exr",
+      "gif",
+      "heic",
+      "heif",
+      "icc",
+      "icm",
+      "jp2",
+      "jpe",
+      "jpeg",
+      "jpg",
+      "pct",
+      "pdf",
+      "pf",
+      "pict",
+      "png",
+      "psd",
+      "sgi",
+      "tga",
+      "tif",
+      "tiff"
+    ],
+    "documentUTIs" : [
+      "com.adobe.pdf",
+      "com.adobe.photoshop-image",
+      "com.apple.pict",
+      "com.compuserve.gif",
+      "com.ilm.openexr-image",
+      "com.microsoft.bmp",
+      "com.sgi.sgi-image",
+      "com.truevision.tga-image",
+      "public.heic",
+      "public.heif",
+      "public.jpeg",
+      "public.jpeg-2000",
+      "public.png",
+      "public.tiff"
+    ],
+    "fileName" : "ColorSync Utility",
+    "path" : "\/System\/Applications\/Utilities\/ColorSync Utility.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Console",
+    "displayName" : "Console",
+    "documentExtensions" : [
+      "asl",
+      "bz2",
+      "diag",
+      "gz"
+    ],
+    "documentUTIs" : [
+      "com.apple.crashreport",
+      "com.apple.gpurestart",
+      "com.apple.hangreport",
+      "com.apple.ips",
+      "com.apple.json-crash",
+      "com.apple.ktrace",
+      "com.apple.log",
+      "com.apple.logarchive",
+      "com.apple.panicreport",
+      "com.apple.shutdownstall",
+      "com.apple.spinreport",
+      "com.apple.trace",
+      "public.log"
+    ],
+    "fileName" : "Console",
+    "path" : "\/System\/Applications\/Utilities\/Console.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.DigitalColorMeter",
+    "displayName" : "Digital Color Meter",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Digital Color Meter",
+    "path" : "\/System\/Applications\/Utilities\/Digital Color Meter.app",
+    "systemCategory" : "public.app-category.productivity",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.DiskUtility",
+    "displayName" : "Disk Utility",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Disk Utility",
+    "path" : "\/System\/Applications\/Utilities\/Disk Utility.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.grapher",
+    "displayName" : "Grapher",
+    "documentExtensions" : [
+      "gcx"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Grapher",
+    "path" : "\/System\/Applications\/Utilities\/Grapher.app",
+    "systemCategory" : "public.app-category.education",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Magnifier",
+    "displayName" : "Magnifier",
+    "documentExtensions" : [
+      "magnifier"
+    ],
+    "documentUTIs" : [
+      "com.apple.magnifier.document"
+    ],
+    "fileName" : "Magnifier",
+    "path" : "\/System\/Applications\/Utilities\/Magnifier.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.MigrateAssistant",
+    "displayName" : "Migration Assistant",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Migration Assistant",
+    "path" : "\/System\/Applications\/Utilities\/Migration Assistant.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.printcenter",
+    "displayName" : "Print Center",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Print Center",
+    "path" : "\/System\/Applications\/Utilities\/Print Center.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.ScreenSharing",
+    "displayName" : "Screen Sharing",
+    "documentExtensions" : [
+      "ssdownload",
+      "vncloc"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Screen Sharing",
+    "path" : "\/System\/Applications\/Utilities\/Screen Sharing.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "vnc"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.screenshot.launcher",
+    "displayName" : "Screenshot",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Screenshot",
+    "path" : "\/System\/Applications\/Utilities\/Screenshot.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.ScriptEditor2",
+    "displayName" : "Script Editor",
+    "documentExtensions" : [
+      "*",
+      "app",
+      "applescript",
+      "osax",
+      "scpt",
+      "scptd",
+      "sdef",
+      "seplugin",
+      "text",
+      "txt"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Script Editor",
+    "path" : "\/System\/Applications\/Utilities\/Script Editor.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "applescript"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.SystemProfiler",
+    "displayName" : "System Information",
+    "documentExtensions" : [
+      "rtf",
+      "spreporter",
+      "spx",
+      "txt"
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "System Information",
+    "path" : "\/System\/Applications\/Utilities\/System Information.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.Terminal",
+    "displayName" : "Terminal",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.bundle",
+      "com.apple.resolvable",
+      "com.apple.terminal.session",
+      "com.apple.terminal.settings",
+      "com.apple.terminal.shell-script",
+      "public.directory",
+      "public.unix-executable"
+    ],
+    "fileName" : "Terminal",
+    "path" : "\/System\/Applications\/Utilities\/Terminal.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+      "ssh",
+      "telnet",
+      "x-man-page"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.VoiceOverUtility",
+    "displayName" : "VoiceOver Utility",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+      "com.apple.voiceover-preferences"
+    ],
+    "fileName" : "VoiceOver Utility",
+    "path" : "\/System\/Applications\/Utilities\/VoiceOver Utility.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.VoiceMemos",
+    "displayName" : "VoiceMemos",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "VoiceMemos",
+    "path" : "\/System\/Applications\/VoiceMemos.app",
+    "systemCategory" : "public.app-category.utilities",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.apple.weather",
+    "displayName" : "Weather",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Weather",
+    "path" : "\/System\/Applications\/Weather.app",
+    "systemCategory" : "",
+    "urlSchemes" : [
+      "weather"
+    ]
+  },
+  {
+    "bundleID" : "com.apple.ScreenContinuity",
+    "displayName" : "iPhone Mirroring",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "iPhone Mirroring",
+    "path" : "\/System\/Applications\/iPhone Mirroring.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.anthropic.claude-code-url-handler",
+    "displayName" : "Claude Code URL Handler",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Claude Code URL Handler",
+    "path" : "\/Users\/dm\/Applications\/Claude Code URL Handler.app",
+    "urlSchemes" : [
+      "claude-cli"
+    ]
+  },
+  {
+    "bundleID" : "com.microsoft.edgemac.app.aecodefleedeppbkefcnpnlnhclclfnf",
+    "displayName" : "Hapi",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Hapi",
+    "path" : "\/Users\/dm\/Applications\/Edge Apps.localized\/Hapi.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.microsoft.edgemac.app.jnpecgipniidlgicjocehkhajgdnjekh",
+    "displayName" : "Proton Mail",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "Proton Mail",
+    "path" : "\/Users\/dm\/Applications\/Edge Apps.localized\/Proton Mail.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.install4j.5557-0173-2810-0000.uninstaller",
+    "displayName" : "IBKR Desktop Uninstaller",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "IBKR Desktop Uninstaller",
+    "path" : "\/Users\/dm\/Applications\/IBKR Desktop\/IBKR Desktop Uninstaller.app",
+    "urlSchemes" : [
+
+    ]
+  },
+  {
+    "bundleID" : "com.install4j.5557-0173-2810-0000.22",
+    "displayName" : "IBKR Desktop",
+    "documentExtensions" : [
+
+    ],
+    "documentUTIs" : [
+
+    ],
+    "fileName" : "IBKR Desktop",
+    "path" : "\/Users\/dm\/Applications\/IBKR Desktop\/IBKR Desktop.app",
+    "urlSchemes" : [
+
+    ]
+  }
+]

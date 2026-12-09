@@ -130,6 +130,17 @@ struct LauncherRootView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
                     .zIndex(10)
                 }
+
+                // Undo toast shown briefly after hiding an app from any context menu
+                if let toast = viewModel.hideUndoToast {
+                    VStack {
+                        Spacer()
+                        hideUndoToastBanner(toast)
+                            .padding(.bottom, max(24, size.height * 0.028))
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(9)
+                }
             }
             .coordinateSpace(name: "launchgrid.canvas")
             .onPreferenceChange(GridItemFramesKey.self) { frames in
@@ -137,6 +148,7 @@ struct LauncherRootView: View {
             }
             .animation(.easeOut(duration: 0.18), value: viewModel.openFolderID)
             .animation(.easeOut(duration: 0.18), value: isTrashConfirmationShown)
+            .animation(.easeOut(duration: 0.20), value: viewModel.hideUndoToast)
         }
     }
 
@@ -340,6 +352,7 @@ struct LauncherRootView: View {
                         revision: viewModel.iconWarmupRevision,
                         onLaunch: { viewModel.launchApp(app) },
                         onRevealInFinder: { viewModel.revealInFinder(app) },
+                        onHide: { viewModel.hideAppWithUndo(app) },
                         onMoveToTrash: { viewModel.requestMoveToTrash(app) }
                     )
                 }
@@ -698,6 +711,7 @@ struct LauncherRootView: View {
                                     revision: viewModel.iconWarmupRevision,
                                     onLaunch: { viewModel.launchApp(app) },
                                     onRevealInFinder: { viewModel.revealInFinder(app) },
+                                    onHide: { viewModel.hideAppWithUndo(app) },
                                     onMoveToTrash: { viewModel.requestMoveToTrash(app) }
                                 )
                                 .id(app.id)
@@ -743,6 +757,50 @@ struct LauncherRootView: View {
             }
         }
         .frame(height: 24)
+    }
+
+    private func hideUndoToastBanner(_ toast: HiddenAppUndoToast) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "eye.slash")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.82))
+
+            Text("已隐藏「\(toast.displayName)」")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+
+            Button {
+                viewModel.undoHideApp()
+            } label: {
+                Text("撤销")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.accentColor.opacity(0.90))
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 10)
+        .padding(.vertical, 9)
+        .background(
+            Capsule(style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    Capsule(style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+                )
+        )
+        .shadow(color: .black.opacity(0.35), radius: 16, x: 0, y: 8)
     }
 }
 
@@ -802,6 +860,7 @@ private struct GridDragPreviewOverlay: View {
 struct AppContextMenuContent: View {
     let app: AppItem
     let onRevealInFinder: () -> Void
+    let onHide: () -> Void
     let onMoveToTrash: () -> Void
 
     var body: some View {
@@ -809,6 +868,12 @@ struct AppContextMenuContent: View {
             onRevealInFinder()
         } label: {
             Label("在访达中显示", systemImage: "folder")
+        }
+
+        Button {
+            onHide()
+        } label: {
+            Label("在启动器中隐藏", systemImage: "eye.slash")
         }
 
         Divider()
@@ -839,6 +904,7 @@ private struct AppTileView: View {
     let revision: Int
     let onLaunch: () -> Void
     let onRevealInFinder: () -> Void
+    let onHide: () -> Void
     let onMoveToTrash: () -> Void
 
     @State private var isHovering = false
@@ -903,6 +969,7 @@ private struct AppTileView: View {
             AppContextMenuContent(
                 app: app,
                 onRevealInFinder: onRevealInFinder,
+                onHide: onHide,
                 onMoveToTrash: onMoveToTrash
             )
         }

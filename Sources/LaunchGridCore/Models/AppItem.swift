@@ -12,6 +12,8 @@ public struct AppItem: Identifiable, Hashable, Sendable {
     public let pinyinSyllables: [String]
     /// Changes when an app bundle is updated in-place (CFBundleVersion + modification timestamp).
     public let iconCacheToken: String
+    /// Precomputed application category resolved at scan time (never computed on launcher show).
+    public let category: AppCategory
 
     public var iconCacheKey: String {
         "\(id)@\(iconCacheToken)"
@@ -27,7 +29,8 @@ public struct AppItem: Identifiable, Hashable, Sendable {
         pinyinFull: String,
         pinyinInitials: String,
         pinyinSyllables: [String],
-        iconCacheToken: String = "0"
+        iconCacheToken: String = "0",
+        category: AppCategory = .other
     ) {
         self.id = id
         self.bundleIdentifier = bundleIdentifier
@@ -39,6 +42,7 @@ public struct AppItem: Identifiable, Hashable, Sendable {
         self.pinyinInitials = pinyinInitials
         self.pinyinSyllables = pinyinSyllables
         self.iconCacheToken = iconCacheToken
+        self.category = category
     }
 
     public static func makeKey(

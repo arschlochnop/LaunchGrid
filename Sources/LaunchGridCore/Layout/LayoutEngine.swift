@@ -309,6 +309,15 @@ public enum LayoutEngine {
         )
     }
 
+    /// Computes the default folder name when two apps are manually merged:
+    /// uses the shared category display name if both belong to the same category, otherwise "新建文件夹".
+    public static func suggestedFolderName(
+        for first: AppCategory,
+        and second: AppCategory
+    ) -> String {
+        first == second ? first.displayName : "新建文件夹"
+    }
+
     /// Merges `draggedAppKey` onto `targetAppKey` to create a new folder in place of `targetAppKey`.
     public static func createFolder(
         in layout: GridLayout,

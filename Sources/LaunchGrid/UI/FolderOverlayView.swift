@@ -287,6 +287,10 @@ struct FolderOverlayView: View {
                     commitTitleIfNeeded()
                     viewModel.revealInFinder(app)
                 },
+                onHide: {
+                    commitTitleIfNeeded()
+                    viewModel.hideAppWithUndo(app)
+                },
                 onMoveToTrash: {
                     commitTitleIfNeeded()
                     viewModel.requestMoveToTrash(app)

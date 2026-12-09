@@ -4,6 +4,7 @@ public struct AppScanner: Sendable {
     public let searchDirectories: [URL]
     public let maxSubdirectoryDepth: Int
     public let excludedBundleIdentifiers: Set<String>
+    public let categorizer: AppCategorizer
 
     public static var defaultDirectories: [URL] {
         let homeApps = FileManager.default.homeDirectoryForCurrentUser
@@ -18,11 +19,13 @@ public struct AppScanner: Sendable {
     public init(
         searchDirectories: [URL] = AppScanner.defaultDirectories,
         maxSubdirectoryDepth: Int = 1,
-        excludedBundleIdentifiers: Set<String> = []
+        excludedBundleIdentifiers: Set<String> = [],
+        categorizer: AppCategorizer = AppCategorizer()
     ) {
         self.searchDirectories = searchDirectories
         self.maxSubdirectoryDepth = max(0, maxSubdirectoryDepth)
         self.excludedBundleIdentifiers = excludedBundleIdentifiers
+        self.categorizer = categorizer
     }
 
     public func scan() -> [AppItem] {
@@ -206,6 +209,15 @@ public struct AppScanner: Sendable {
             infoDict: infoDict,
             fileManager: fm
         )
+        let categoryInput = extractClassificationInput(
+            appKey: id,
+            bundleIdentifier: bundleID,
+            targetURL: targetURL,
+            displayName: localizedDisplay,
+            fileName: fileName,
+            infoDict: infoDict
+        )
+        let category = categorizer.categorize(categoryInput)
 
         return AppItem(
             id: id,
@@ -217,7 +229,53 @@ public struct AppScanner: Sendable {
             pinyinFull: pinyin.full,
             pinyinInitials: pinyin.initials,
             pinyinSyllables: pinyin.syllables,
-            iconCacheToken: cacheToken
+            iconCacheToken: cacheToken,
+            category: category
+        )
+    }
+
+    private func extractClassificationInput(
+        appKey: String,
+        bundleIdentifier: String?,
+        targetURL: URL,
+        displayName: String,
+        fileName: String,
+        infoDict: [String: Any]
+    ) -> AppClassificationInput {
+        let systemCategory = (infoDict["LSApplicationCategoryType"] as? String).flatMap(nonEmpty)
+
+        var schemes: [String] = []
+        if let urlTypes = infoDict["CFBundleURLTypes"] as? [[String: Any]] {
+            for entry in urlTypes {
+                if let list = entry["CFBundleURLSchemes"] as? [String] {
+                    schemes.append(contentsOf: list)
+                }
+            }
+        }
+
+        var docExtensions: [String] = []
+        var docUTIs: [String] = []
+        if let docTypes = infoDict["CFBundleDocumentTypes"] as? [[String: Any]] {
+            for entry in docTypes {
+                if let exts = entry["CFBundleTypeExtensions"] as? [String] {
+                    docExtensions.append(contentsOf: exts)
+                }
+                if let utis = entry["LSItemContentTypes"] as? [String] {
+                    docUTIs.append(contentsOf: utis)
+                }
+            }
+        }
+
+        return AppClassificationInput(
+            appKey: appKey,
+            bundleIdentifier: bundleIdentifier,
+            path: targetURL.path,
+            displayName: displayName,
+            fileName: fileName,
+            systemCategoryUTI: systemCategory,
+            urlSchemes: schemes,
+            documentExtensions: docExtensions,
+            documentUTIs: docUTIs
         )
     }
 

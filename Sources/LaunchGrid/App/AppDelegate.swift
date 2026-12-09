@@ -115,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let snapshotPath = extractArgumentValue("--snapshot")
         let initialPage = extractArgumentValue("--page").flatMap(Int.init)
         let openFirstFolder = args.contains("--open-first-folder")
+        let demoHideAppKey = extractArgumentValue("--demo-hide-app")
         let shouldStartScheduledUpdates = snapshotPath == nil && !allowMultiple
         #else
         let startHidden = launchedAsLoginItem
@@ -129,7 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let scanStart = CFAbsoluteTimeGetCurrent()
             await viewModel.initialLoadAndWarmup()
             let scanMs = (CFAbsoluteTimeGetCurrent() - scanStart) * 1000.0
-            Self.logger.notice("Initial scan & icon prewarm finished in \(scanMs, format: .fixed(precision: 1)) ms (\(viewModel.allApps.count) apps)")
+            let ruleCount = AppCategorizer.loadBuiltInRules().exactBundleIDs.count
+            let categorizedOther = viewModel.allApps.filter { $0.category == .other }.count
+            Self.logger.notice("Initial scan & icon prewarm finished in \(scanMs, format: .fixed(precision: 1)) ms (\(viewModel.allApps.count) apps, rules=\(ruleCount), other=\(categorizedOther))")
 
             #if DEBUG
             if openAboutOnLaunch {
@@ -175,6 +178,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }).first {
                         viewModel.openFolder(folderID, selectFirst: true)
                     }
+                }
+                if let demoHideAppKey, let targetApp = viewModel.appsByKey[demoHideAppKey] {
+                    viewModel.hideAppWithUndo(targetApp)
                 }
                 if let snapshotPath {
                     try? await Task.sleep(for: .milliseconds(550))

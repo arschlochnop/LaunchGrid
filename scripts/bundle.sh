@@ -50,11 +50,13 @@ if [[ "$UNIVERSAL" -eq 1 ]]; then
     swift build -c "$CONFIG" --arch x86_64 --product "$APP_NAME"
     X86_BIN_DIR="$(swift build -c "$CONFIG" --arch x86_64 --show-bin-path)"
     BIN_PATH="$ROOT_DIR/build/${APP_NAME}-universal"
+    RESOURCE_BIN_DIR="$ARM_BIN_DIR"
     lipo -create "$ARM_BIN_DIR/$APP_NAME" "$X86_BIN_DIR/$APP_NAME" -output "$BIN_PATH"
 else
     swift build -c "$CONFIG" --product "$APP_NAME"
     BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
     BIN_PATH="$BIN_DIR/$APP_NAME"
+    RESOURCE_BIN_DIR="$BIN_DIR"
 fi
 if [[ ! -f "$BIN_PATH" ]]; then
     echo "Error: compiled binary not found at $BIN_PATH" >&2
@@ -76,6 +78,18 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
 cp "$ICON_PATH" "$RESOURCES_DIR/AppIcon.icns"
+
+# Copy SwiftPM resource bundles (e.g. LaunchGrid_LaunchGridCore.bundle containing category-rules.json)
+CORE_RES_BUNDLE="$RESOURCE_BIN_DIR/LaunchGrid_LaunchGridCore.bundle"
+if [[ ! -d "$CORE_RES_BUNDLE" ]]; then
+    echo "Error: SwiftPM resource bundle not found at $CORE_RES_BUNDLE" >&2
+    exit 1
+fi
+ditto "$CORE_RES_BUNDLE" "$RESOURCES_DIR/LaunchGrid_LaunchGridCore.bundle"
+if [[ ! -f "$RESOURCES_DIR/LaunchGrid_LaunchGridCore.bundle/category-rules.json" ]]; then
+    echo "Error: category-rules.json missing inside bundled LaunchGrid_LaunchGridCore.bundle" >&2
+    exit 1
+fi
 printf "APPL????" > "$CONTENTS/PkgInfo"
 
 cat > "$CONTENTS/Info.plist" <<EOF
