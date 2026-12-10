@@ -236,6 +236,19 @@ private struct SettingsView: View {
             Section("系统集成") {
                 LaunchAtLoginToggle(controller: launchAtLoginController)
 
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("后台常驻运行")
+                        Text("隐藏程序坞（Dock）图标；可通过快捷键、触发角或再次打开应用唤起")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("退出 LaunchGrid", role: .destructive) {
+                        NSApp.terminate(nil)
+                    }
+                }
+
                 Text("多显示器环境下，唤起时将自动显示在鼠标光标所在的屏幕上。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
