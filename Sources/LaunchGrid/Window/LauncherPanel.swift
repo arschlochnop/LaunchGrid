@@ -438,40 +438,40 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             return event
         }
 
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        // Extract only actual user modifiers (command/option/control/shift).
+        // On macOS, arrow keys always include `.numericPad` and `.function` in `deviceIndependentFlagsMask`,
+        // and Caps Lock adds `.capsLock`; ignoring those prevents arrow keys and shortcuts from breaking.
+        let userModifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let keyInput = LauncherKeyInput(
+            keyCode: event.keyCode,
+            command: userModifiers.contains(.command),
+            option: userModifiers.contains(.option),
+            control: userModifiers.contains(.control),
+            shift: userModifiers.contains(.shift)
+        )
 
-        // ⌘, -> open Settings
-        if flags == .command && event.keyCode == 43 {
+        switch LauncherKeyPolicy.action(
+            for: keyInput,
+            isFolderOpen: viewModel.openFolderID != nil,
+            isSearching: viewModel.isSearching
+        ) {
+        case .openSettings:
             hide(restorePreviousApp: false)
             viewModel.onRequestOpenSettings?()
             return nil
-        }
-
-        // ⌘1 .. ⌘9 -> directly launch the 1st..9th search result while searching
-        if flags == .command && viewModel.openFolderID == nil && viewModel.isSearching {
-            if let index = Self.commandNumberIndex(for: event.keyCode) {
-                _ = viewModel.launchSearchResult(at: index)
-                return nil
-            }
-        }
-
-        // ⌘← / ⌘→ -> direct page flip
-        if flags == .command && event.keyCode == 123 {
+        case .launchSearchResult(let index):
+            _ = viewModel.launchSearchResult(at: index)
+            return nil
+        case .previousPage:
             viewModel.previousPage()
             return nil
-        }
-        if flags == .command && event.keyCode == 124 {
+        case .nextPage:
             viewModel.nextPage()
             return nil
-        }
-
-        switch event.keyCode {
-        case 48: // Tab / Shift+Tab -> cycle category filter tabs without stealing search field focus
-            if viewModel.openFolderID == nil && (flags.isEmpty || flags == .shift) {
-                viewModel.cycleCategoryFilter(backwards: flags == .shift)
-                return nil
-            }
-        case 53: // Esc
+        case .cycleCategory(let backwards):
+            viewModel.cycleCategoryFilter(backwards: backwards)
+            return nil
+        case .escape:
             if viewModel.openFolderID != nil {
                 viewModel.closeFolder()
                 focusSearchField()
@@ -482,36 +482,18 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 hide(restorePreviousApp: true)
             }
             return nil
-        case 36, 76: // Return / Keypad Enter
+        case .launchSelectedOrFirst:
             viewModel.launchSelectedOrFirst()
             return nil
-        case 116: // Page Up
-            viewModel.previousPage()
+        case .arrow(let direction):
+            switch direction {
+            case .left: viewModel.handleArrowKey(.left)
+            case .right: viewModel.handleArrowKey(.right)
+            case .up: viewModel.handleArrowKey(.up)
+            case .down: viewModel.handleArrowKey(.down)
+            }
             return nil
-        case 121: // Page Down
-            viewModel.nextPage()
-            return nil
-        case 123: // Left Arrow
-            if flags.isEmpty {
-                viewModel.handleArrowKey(.left)
-                return nil
-            }
-        case 124: // Right Arrow
-            if flags.isEmpty {
-                viewModel.handleArrowKey(.right)
-                return nil
-            }
-        case 125: // Down Arrow
-            if flags.isEmpty {
-                viewModel.handleArrowKey(.down)
-                return nil
-            }
-        case 126: // Up Arrow
-            if flags.isEmpty {
-                viewModel.handleArrowKey(.up)
-                return nil
-            }
-        default:
+        case .passthrough:
             break
         }
 
@@ -519,7 +501,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         if viewModel.openFolderID == nil,
            let field = searchTextField,
            panel.firstResponder !== field && panel.firstResponder !== field.currentEditor(),
-           flags.intersection([.command, .control, .option]).isEmpty,
+           userModifiers.intersection([.command, .control, .option]).isEmpty,
            let chars = event.characters, !chars.isEmpty {
             panel.makeFirstResponder(field)
         }
@@ -582,21 +564,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             if self.scrollPagingEngine.handleIdleTimeout() == .cancelOffset {
                 self.viewModel.pageSwipeOffset = 0
             }
-        }
-    }
-
-    private static func commandNumberIndex(for keyCode: UInt16) -> Int? {
-        switch keyCode {
-        case 18: return 0 // 1
-        case 19: return 1 // 2
-        case 20: return 2 // 3
-        case 21: return 3 // 4
-        case 23: return 4 // 5
-        case 22: return 5 // 6
-        case 26: return 6 // 7
-        case 28: return 7 // 8
-        case 25: return 8 // 9
-        default: return nil
         }
     }
 
