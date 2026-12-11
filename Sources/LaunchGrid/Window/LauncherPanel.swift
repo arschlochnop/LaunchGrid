@@ -12,8 +12,23 @@ final class LauncherPanel: NSPanel {
 @MainActor
 final class LauncherWindowController: NSObject, NSWindowDelegate {
     private static let logger = Logger(subsystem: "com.launchgrid.app", category: "window")
+    // Above Fullscreen apps, Dock, and Menu Bar, while staying below NSMenu (.popUpMenu = 101)
+    private static let launcherWindowLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
+    private static let launcherCollectionBehavior: NSWindow.CollectionBehavior = [
+        .canJoinAllSpaces,
+        .fullScreenAuxiliary,
+        .stationary,
+        .ignoresCycle
+    ]
+    private static let refreshCollectionBehavior: NSWindow.CollectionBehavior = [
+        .moveToActiveSpace,
+        .fullScreenAuxiliary,
+        .stationary,
+        .ignoresCycle
+    ]
+
     private let viewModel: LauncherViewModel
-    private let panel: LauncherPanel
+    private var panel: LauncherPanel
     private let effectView: NSVisualEffectView
     private let hostingView: NSHostingView<LauncherRootView>
 
@@ -21,11 +36,13 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var launchedAppDuringSession = false
     private var isAnimatingOut = false
     private var isShowingPanel = false
+    private var visibilityGeneration: UInt64 = 0
     private var lastShowTimestamp: CFAbsoluteTime = 0
 
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
     private var swipeMonitor: Any?
+    private var activeSpaceObserver: NSObjectProtocol?
 
     private var scrollPagingEngine = ScrollPagingEngine()
     private var scrollIdleResetTask: Task<Void, Never>?
@@ -36,24 +53,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         self.viewModel = viewModel
 
         let initialFrame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1512, height: 982)
-        let panel = LauncherPanel(
-            contentRect: initialFrame,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.isFloatingPanel = true
-        panel.becomesKeyOnlyIfNeeded = false
-        panel.worksWhenModal = true
-        // Above Fullscreen apps, Dock, and Menu Bar, while staying below NSMenu (.popUpMenu = 101)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.isMovable = false
-        panel.hidesOnDeactivate = false
-        panel.animationBehavior = .none
+        let panel = Self.makePanel(frame: initialFrame)
 
         let effectView = NSVisualEffectView(frame: NSRect(origin: .zero, size: initialFrame.size))
         effectView.autoresizingMask = [.width, .height]
@@ -97,10 +97,78 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 self?.searchTextField = field
             }
         )
+
+        activeSpaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                // If the user switches Spaces while the launcher is open (and not confirming Trash),
+                // dismiss immediately so the panel never stays stranded on the previous Space.
+                if self.isShowingPanel && self.viewModel.trashConfirmation == nil {
+                    self.hideImmediately()
+                }
+            }
+        }
+    }
+
+    isolated deinit {
+        if let activeSpaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(activeSpaceObserver)
+        }
     }
 
     var isVisible: Bool {
-        isShowingPanel && panel.isVisible && !isAnimatingOut
+        isShowingPanel && panel.isVisible && panel.isOnActiveSpace && !isAnimatingOut
+    }
+
+    private static func makePanel(frame: NSRect) -> LauncherPanel {
+        let panel = LauncherPanel(
+            contentRect: frame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.isFloatingPanel = true
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.worksWhenModal = true
+        panel.level = launcherWindowLevel
+        panel.collectionBehavior = launcherCollectionBehavior
+        panel.isMovable = false
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
+        return panel
+    }
+
+    private func recreatePanel(frame: NSRect) {
+        let oldPanel = panel
+        oldPanel.delegate = nil
+        oldPanel.orderOut(nil)
+        oldPanel.contentView = nil
+        oldPanel.close()
+
+        let freshPanel = Self.makePanel(frame: frame)
+        effectView.frame = NSRect(origin: .zero, size: frame.size)
+        hostingView.frame = effectView.bounds
+        freshPanel.contentView = effectView
+        freshPanel.delegate = self
+        self.panel = freshPanel
+    }
+
+    private func hideImmediately() {
+        visibilityGeneration &+= 1
+        isAnimatingOut = false
+        isShowingPanel = false
+        removeEventMonitors()
+        panel.orderOut(nil)
+        panel.alphaValue = 0.0
+        applyScaleTransform(1.0, animated: false)
     }
 
     func toggle() {
@@ -113,6 +181,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
     func show() {
         let startTime = CFAbsoluteTimeGetCurrent()
+        visibilityGeneration &+= 1
         isAnimatingOut = false
         launchedAppDuringSession = false
 
@@ -123,7 +192,18 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         let targetScreen = currentTargetScreen()
         let frame = targetScreen.frame
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
+        // Ensure the panel is ordered out before refreshing Space membership so WindowServer
+        // never keeps a stale Desktop-Space assignment when entering a newly created Fullscreen Space.
+        if panel.isVisible && !panel.isOnActiveSpace {
+            panel.orderOut(nil)
+        }
+
+        panel.level = Self.launcherWindowLevel
+        // Toggle collectionBehavior so AppKit flushes fresh Space tags to WindowServer
+        // (assigning the identical value is a no-op and can leave a reused panel stuck on a prior Space).
+        panel.collectionBehavior = Self.refreshCollectionBehavior
+        panel.collectionBehavior = Self.launcherCollectionBehavior
         panel.setFrame(frame, display: true)
         effectView.frame = NSRect(origin: .zero, size: frame.size)
         hostingView.frame = effectView.bounds
@@ -139,6 +219,20 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         // directly over native macOS Fullscreen Spaces without triggering a Space switch.
         lastShowTimestamp = CFAbsoluteTimeGetCurrent()
         panel.orderFrontRegardless()
+
+        // Runtime self-healing: if SkyLight still placed the reused CGSWindowID on a previous Space
+        // instead of the current Fullscreen Space, recreate a fresh panel (new CGSWindowID) while
+        // keeping the warm SwiftUI hierarchy intact.
+        var didRecreatePanel = false
+        if !panel.isOnActiveSpace {
+            Self.logger.notice("Launcher panel missed active space after orderFrontRegardless; recreating panel to join active space")
+            recreatePanel(frame: frame)
+            panel.alphaValue = 0.0
+            applyScaleTransform(1.055, animated: false)
+            panel.orderFrontRegardless()
+            didRecreatePanel = true
+        }
+
         panel.makeKey()
         isShowingPanel = true
 
@@ -158,7 +252,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             self.hostingView.layoutSubtreeIfNeeded()
             CATransaction.flush()
             let firstFrameMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0
-            Self.logger.notice("Launcher show sync=\(syncMs, format: .fixed(precision: 1)) ms, firstFrame=\(firstFrameMs, format: .fixed(precision: 1)) ms (\(self.viewModel.allApps.count) apps, screen=\(Int(frame.width))x\(Int(frame.height)))")
+            Self.logger.notice("Launcher show sync=\(syncMs, format: .fixed(precision: 1)) ms, firstFrame=\(firstFrameMs, format: .fixed(precision: 1)) ms (\(self.viewModel.allApps.count) apps, screen=\(Int(frame.width))x\(Int(frame.height)), onActiveSpace=\(self.panel.isOnActiveSpace), recreated=\(didRecreatePanel))")
         }
     }
 
@@ -233,6 +327,8 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
     func hide(restorePreviousApp: Bool = true) {
         guard isShowingPanel, !isAnimatingOut else { return }
+        visibilityGeneration &+= 1
+        let hideGeneration = visibilityGeneration
         isAnimatingOut = true
         removeEventMonitors()
 
@@ -246,7 +342,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             applyScaleTransform(1.045, animated: true, duration: 0.14, timing: .easeIn)
         } completionHandler: { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.visibilityGeneration == hideGeneration else { return }
                 self.panel.orderOut(nil)
                 self.isShowingPanel = false
                 self.isAnimatingOut = false

@@ -71,6 +71,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    func windowWillClose(_ notification: Notification) {
+        // Release the closed Desktop-Space window so macOS never anchors the app's
+        // Space affinity to Desktop 1 when the launcher is later invoked over a Fullscreen Space.
+        if (notification.object as? NSWindow) === window {
+            window?.delegate = nil
+            window = nil
+        }
+    }
+
     #if DEBUG
     func captureSnapshot(to url: URL) throws {
         guard let contentView = window?.contentView else { return }

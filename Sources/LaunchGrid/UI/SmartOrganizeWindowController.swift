@@ -56,6 +56,13 @@ final class SmartOrganizeWindowController: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         win.makeKeyAndOrderFront(nil)
     }
+
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === window {
+            window?.delegate = nil
+            window = nil
+        }
+    }
 }
 
 private struct SmartOrganizePreviewView: View {
