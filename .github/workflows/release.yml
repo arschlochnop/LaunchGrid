@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          swift --version
+
+      - name: Verify tag matches VERSION
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [[ "$TAG" != "v${VERSION}" ]]; then
+            echo "Error: tag '$TAG' does not match VERSION 'v${VERSION}'" >&2
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        run: ./scripts/test.sh
+
+      - name: Build universal release archive
+        run: |
+          ./scripts/bundle.sh --release --universal --zip
+          codesign --verify --deep --strict build/LaunchGrid.app
+          ls -lh "build/LaunchGrid-v${VERSION}-macOS-universal.zip"*
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          version = os.environ["VERSION"]
+          tag = os.environ["TAG"]
+          zip_name = f"LaunchGrid-{tag}-macOS-universal.zip"
+          sha_name = f"{zip_name}.sha256"
+
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              text = f.read()
+
+          pattern = rf"^## {re.escape(tag)}\b.*?\n(.*?)(?=^---|\n^## v|\Z)"
+          m = re.search(pattern, text, flags=re.MULTILINE | re.DOTALL)
+          section = m.group(1).strip() if m else ""
+
+          parts = []
+          if section:
+              parts.append(section)
+          parts.append(
+              "## 安装与校验\n\n"
+              f"下载下方 `{zip_name}`（支持 Apple Silicon 与 Intel 双架构），解压后拖入 `/Applications` 即可；"
+              "已安装旧版本的用户也可直接在应用内「检查更新」一键在线升级。\n\n"
+              "```bash\n"
+              f"shasum -a 256 -c {sha_name}\n"
+              "```"
+          )
+
+          with open("build/release-notes.md", "w", encoding="utf-8") as out:
+              out.write("\n\n".join(parts) + "\n")
+          PY
+          cat build/release-notes.md
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP_PATH="build/LaunchGrid-${TAG}-macOS-universal.zip"
+          SHA_PATH="${ZIP_PATH}.sha256"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP_PATH}" "${SHA_PATH}" --clobber
+            gh release edit "${TAG}" --title "LaunchGrid ${TAG}" --notes-file build/release-notes.md
+          else
+            gh release create "${TAG}" "${ZIP_PATH}" "${SHA_PATH}" \
+              --title "LaunchGrid ${TAG}" \
+              --notes-file build/release-notes.md
+          fi

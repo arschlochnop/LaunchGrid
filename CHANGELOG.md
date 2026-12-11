@@ -1,5 +1,19 @@
 # 更新日志（Changelog）
 
+## v0.6.2 (2026-12-11)
+
+### Bug 修复
+- **修复方向键与 `⌘←` / `⌘→` 失效问题**：在 macOS 上方向键事件自带 `.numericPad` / `.function` 修饰键标志位，原先按 `.deviceIndependentFlagsMask` 判空导致主网格、搜索结果、分类过滤和文件夹内的上下左右选择与 `⌘←` / `⌘→` 翻页全部被跳过；新增纯逻辑 `LauncherKeyPolicy` 仅过滤四个用户修饰键（`⌘ / ⌥ / ⌃ / ⇧`），并顺带修复开启 Caps Lock 时快捷键失效问题。
+- **修复全屏应用空间下偶发显示在「前一屏（桌面 1）」的问题**：
+  - 每次唤起前强制切换刷新 `collectionBehavior` 与窗口层级，避免复用 `NSPanel` 的 WindowServer 空间标签过期；
+  - 唤起后实时检测 `panel.isOnActiveSpace`，若系统仍把旧窗口放在上一桌面空间，自动重建面板迁移热视图（< 2 ms）即时自愈；
+  - 监听空间切换清理残留状态、消除快速收起/唤起动画竞态，并在关闭设置/智能整理窗口时释放桌面空间窗口引用。
+
+### 工程化
+- **新增 GitHub Actions 自动发布流水线（`.github/workflows/release.yml`）**：推送 `v*` 标签后自动校验版本号、运行全量单元测试、构建 `arm64 + x86_64` 通用压缩包与 `.sha256`、提取 `CHANGELOG.md` 说明并发布 GitHub Release。
+
+---
+
 ## v0.6.1 (2026-12-10)
 
 ### 优化与变更
